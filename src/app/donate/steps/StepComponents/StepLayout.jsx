@@ -89,9 +89,7 @@ const StepLayout = ({
 
       {/* Form column always centered at max-w-[700px] */}
       <div className="mx-auto max-w-[700px]">
-        <div className="mb-4 sm:mb-8">
-          <StepProgress current={step} />
-        </div>
+        <StepProgress current={step} />
 
         {/* relative so the absolute preview is anchored here */}
         <div className="relative">

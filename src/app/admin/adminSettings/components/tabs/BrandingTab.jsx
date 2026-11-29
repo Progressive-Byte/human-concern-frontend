@@ -208,6 +208,7 @@ const BrandingTab = ({ value, onChange, loading, saving, logoBusy, onUploadLogo,
   const donationPrimaryColor = String(branding?.donationPrimaryColor || "");
   const progressBarColor = String(branding?.progressBarColor || "");
   const showProgressBar = branding?.showProgressBar !== false;
+  const showStepIndicator = branding?.showStepIndicator !== false;
   const customCss = String(branding?.customCss || "");
 
   return (
@@ -338,6 +339,28 @@ const BrandingTab = ({ value, onChange, loading, saving, logoBusy, onUploadLogo,
                       return { ...p, branding: { ...p.branding, showProgressBar: next } };
                     }
                     return { ...p, showProgressBar: next };
+                  })
+                }
+              />
+            </div>
+
+            <div className="mt-3 flex items-start justify-between gap-4 rounded-xl border border-[#E5E7EB] px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-[#383838]">Show step indicator</p>
+                <p className="mt-0.5 text-[12px] text-[#6B7280]">
+                  The numbered dots above the form. Turn off to hide them on the donation steps.
+                </p>
+              </div>
+              <Toggle
+                enabled={showStepIndicator}
+                disabled={loading}
+                onChange={(next) =>
+                  onChange?.((prev) => {
+                    const p = prev || {};
+                    if (p?.branding && typeof p.branding === "object") {
+                      return { ...p, branding: { ...p.branding, showStepIndicator: next } };
+                    }
+                    return { ...p, showStepIndicator: next };
                   })
                 }
               />

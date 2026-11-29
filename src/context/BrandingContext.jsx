@@ -13,6 +13,7 @@ const BrandingContext = createContext({
   progressBarColor: "",
   resolvedProgressBarColor: DEFAULT_PRIMARY,
   showProgressBar: true,
+  showStepIndicator: true,
   donationThemeStyle: {},
   googleMapsApiKey: null,
 });
@@ -91,6 +92,7 @@ export function BrandingProvider({ children }) {
     progressBarColor: "",
     // true until Settings says otherwise, so the bar a site already has never disappears silently.
     showProgressBar: true,
+    showStepIndicator: true,
     logoPath: "",
     // null = still loading, '' = loaded but not configured, string = the key.
     googleMapsApiKey: null,
@@ -120,6 +122,7 @@ export function BrandingProvider({ children }) {
         donationPrimaryColor: normalizeHex(branding?.donationPrimaryColor, ""),
         progressBarColor: normalizeHex(branding?.progressBarColor, ""),
         showProgressBar: branding?.showProgressBar !== false,
+        showStepIndicator: branding?.showStepIndicator !== false,
         logoPath: branding?.logo?.path ? String(branding.logo.path) : "",
         googleMapsApiKey: String(integrations?.googleMapsApiKey || ""),
       });

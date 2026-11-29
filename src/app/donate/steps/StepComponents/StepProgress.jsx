@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useDonation } from "@/context/DonationContext";
+import { useBranding } from "@/context/BrandingContext";
 import { ProgressCheckIcon } from "@/components/common/SvgIcon";
 
 
@@ -13,13 +14,16 @@ const STEPS = [
 
 const StepProgress = ({ current }) => {
   const { data } = useDonation();
+  const { showStepIndicator } = useBranding();
   const maxStep = data.maxStep ?? 1;
   const base = data.campaign ? `/${data.campaign}` : "/donate";
 
   const visibleSteps = STEPS.map((label, i) => ({ label, step: i + 1 }));
 
+  if (!showStepIndicator) return null;
+
   return (
-    <div className="flex items-center justify-center mb-0">
+    <div className="mb-4 flex items-center justify-center sm:mb-8">
       {visibleSteps.map(({ label, step }, i) => {
         const done = step < current;
         const active = step === current;

@@ -346,9 +346,7 @@ const Step3Payment = () => {
       >
         <DonateFormHeader maxWidth="max-w-5xl" />
         <div className="max-w-5xl mx-auto">
-          <div className="mb-4 sm:mb-8">
-            <StepProgress current={3} />
-          </div>
+          <StepProgress current={3} />
 
           <div className="flex flex-col lg:flex-row items-start gap-5">
             <div className="flex-1 min-w-0 w-full">
