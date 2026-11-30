@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useDonation } from "@/context/DonationContext";
+import { useBranding } from "@/context/BrandingContext";
 import { computeDonationProgress } from "@/utils/donationFormProgress";
+import { CircleCheckIcon } from "@/components/common/SvgIcon";
 
 // The form config is written to sessionStorage (by CampaignConfigLoader and the admin
 // preview) before the steps render. Reading it through useSyncExternalStore lets the
@@ -18,6 +20,7 @@ const getServerConfigSnapshot = () => null;
 // information is filled in. Read-only — it never blocks navigation.
 const DonateFormHeader = ({ maxWidth = "max-w-[700px]" }) => {
   const { data } = useDonation();
+  const { resolvedProgressBarColor, showProgressBar } = useBranding();
   const pathname = usePathname();
   const rawConfig = useSyncExternalStore(subscribe, getConfigSnapshot, getServerConfigSnapshot);
 
@@ -36,29 +39,58 @@ const DonateFormHeader = ({ maxWidth = "max-w-[700px]" }) => {
   const percent = computeDonationProgress(data, config).percent;
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-[#EBEBEB] bg-white/95 backdrop-blur">
-      <div className={`mx-auto ${maxWidth} px-3 sm:px-4 py-3`}>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="truncate text-[18px] sm:text-[20px] font-bold text-[#383838]">
-            {formName || "Donation"}
-          </p>
-          <span className="shrink-0 text-[12px] font-semibold text-[#737373]">
-            {percent}% complete
-          </span>
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-[#EDEDED] bg-white/95 backdrop-blur">
+      <div className={`mx-auto ${maxWidth} px-3 sm:px-4 py-2`}>
+        {/*
+          `items-center`, not `items-start`: the badge used to hang off the top line and read as
+          detached from a two-line block. Centring it against the whole title block makes it look
+          placed rather than dropped in.
+        */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-bold leading-tight tracking-[-0.01em] text-[#1A1A1A] sm:text-[17px]">
+              {formName || "Donation"}
+            </p>
+            {/* Softer than the name on purpose: it is a secondary line, and a semibold grey was
+                competing with the title instead of sitting under it. */}
+            <p className="mt-[3px] text-[11px] font-medium leading-none tracking-[0.01em] text-[#8C8C8C]">
+              {percent}% complete
+            </p>
+          </div>
+          {data.zakatEligible && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#DEEBD1] bg-[#F7FBF2] px-2.5 py-1">
+              {/* The icon ships as a fixed 20px SVG, so it must be sized explicitly — at the
+                  mobile text size it otherwise dwarfs the label. */}
+              <span className="shrink-0 leading-none [&>svg]:h-3.5 [&>svg]:w-3.5 sm:[&>svg]:h-4 sm:[&>svg]:w-4">
+                {CircleCheckIcon}
+              </span>
+              <span className="whitespace-nowrap text-[10px] font-semibold leading-none tracking-[0.01em] text-[#3E5230] sm:text-[11px]">
+                Zakat Eligible
+              </span>
+            </span>
+          )}
         </div>
-        <div
-          className="h-[6px] w-full overflow-hidden rounded-full bg-[#E5E5E5]"
-          role="progressbar"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Form completion"
-        >
+
+        {/*
+          The track can be switched off in Settings → Branding. The name and the "N% complete"
+          line stay either way — they are what tells the donor where they are; only the thin
+          coloured bar is optional.
+        */}
+        {showProgressBar && (
           <div
-            className="h-full rounded-full bg-[#EA3335] transition-[width] duration-500 ease-out"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+            className="mt-1.5 h-[4px] w-full overflow-hidden rounded-full bg-[#EFEFEF] sm:h-[5px]"
+            role="progressbar"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Form completion"
+          >
+            <div
+              className="h-full rounded-full transition-[width] duration-500 ease-out"
+              style={{ width: `${percent}%`, backgroundColor: resolvedProgressBarColor }}
+            />
+          </div>
+        )}
       </div>
     </header>
   );

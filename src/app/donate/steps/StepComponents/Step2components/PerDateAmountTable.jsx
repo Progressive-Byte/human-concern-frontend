@@ -1,12 +1,33 @@
 "use client";
 
+import { useState } from "react";
 import DateAmountRow from "./DateAmountRow";
+
+// How many rows are shown before the list needs a tap. A yearly daily plan is 364 dates;
+// rendering all of them at once turned the page into a 24,000px scroll.
+const COLLAPSE_AFTER = 6;
+// Every tap adds this many rows, so the page grows in steps the donor controls.
+const PAGE_SIZE = 12;
 
 const PerDateAmountTable = ({ activeDates, dateAmounts, effectiveAmount, sym, onChange, minDateStr, causeSplit, causeLabelById, resolvedAmounts = null, readOnly = false }) => {
   const cutoff = minDateStr ?? new Date().toISOString().split("T")[0];
 
   const futureDates = activeDates.filter((d) => d >= cutoff);
   const pastDates   = activeDates.filter((d) => d < cutoff);
+
+  const [shown, setShown] = useState(COLLAPSE_AFTER);
+
+  /*
+    A locked plan charges every date the same, so listing all of them adds nothing: the header
+    already says how many dates there are and the footer already gives the total. Show a short
+    sample and reveal more in pages, so a 364-date plan never becomes a 364-row page.
+
+    An editable plan is different — each row can be changed, so every row is drawn.
+  */
+  const collapsible = readOnly && activeDates.length > COLLAPSE_AFTER;
+  const visibleDates = collapsible ? activeDates.slice(0, shown) : activeDates;
+  const hasMore = collapsible && shown < activeDates.length;
+  const nextStep = Math.min(PAGE_SIZE, activeDates.length - shown);
 
   // Prefer the amount the schedule will actually be charged (which carries the last-installment
   // remainder) so what the donor reads matches what is submitted.
@@ -39,10 +60,10 @@ const PerDateAmountTable = ({ activeDates, dateAmounts, effectiveAmount, sym, on
       </div>
 
       <div
-        className="flex flex-col gap-1.5 max-h-[230px] overflow-y-scroll px-3 pb-1"
+        className="flex flex-col gap-1.5 max-h-none sm:max-h-[230px] overflow-visible sm:overflow-y-scroll px-3 pb-1"
         style={{ scrollbarWidth: "thin", scrollbarColor: "#D1D5DB #F3F4F6" }}
       >
-        {activeDates.map((d) => (
+        {visibleDates.map((d) => (
           <DateAmountRow
             key={d}
             d={d}
@@ -51,11 +72,35 @@ const PerDateAmountTable = ({ activeDates, dateAmounts, effectiveAmount, sym, on
             resolved={resolvedAmounts ? resolvedAmounts[d] : undefined}
             sym={sym}
             onChange={onChange}
-            disabled={readOnly || d < cutoff}
+            readOnly={readOnly}
+            disabled={d < cutoff}
             causeSplit={causeSplit}
             causeLabelById={causeLabelById}
           />
         ))}
+
+        {collapsible && (
+          <div className="mt-1 mb-1 flex flex-col gap-1.5">
+            {hasMore && (
+              <button
+                type="button"
+                onClick={() => setShown((v) => Math.min(activeDates.length, v + PAGE_SIZE))}
+                className="w-full cursor-pointer rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-[12px] font-semibold text-[#737373] transition-colors hover:border-[#EA3335]/40 hover:text-[#EA3335]"
+              >
+                Show {nextStep} more ({activeDates.length - shown} left)
+              </button>
+            )}
+            {shown > COLLAPSE_AFTER && (
+              <button
+                type="button"
+                onClick={() => setShown(COLLAPSE_AFTER)}
+                className="w-full cursor-pointer rounded-lg px-3 py-1.5 text-[12px] font-medium text-[#AEAEAE] transition-colors hover:text-[#737373]"
+              >
+                Show fewer dates
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between px-3 py-2.5 border-t border-[#E5E5E5] bg-white">

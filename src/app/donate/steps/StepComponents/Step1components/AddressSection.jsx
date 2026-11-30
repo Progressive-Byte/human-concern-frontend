@@ -17,7 +17,12 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
   const { user } = useAuth();
   // null = the key is still loading, '' = loaded and not configured.
   const { googleMapsApiKey } = useBranding();
-  const noKey = googleMapsApiKey === "";
+  /*
+    `!key` rather than `=== ""`: the admin preview renders outside BrandingProvider, so the value
+    stays null there and the old check reported "key exists" — preview drew a search box that
+    could never work. Null, undefined and "" all mean nothing to search with.
+  */
+  const noKey = !googleMapsApiKey;
   // With no key there is nothing to search, so the full field set is the only usable mode.
   const isManual = addressManual || noKey;
 
@@ -144,16 +149,25 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
   }, [update, setError]);
 
   return (
+    /*
+      No `overflow-hidden` here: the country/state/city dropdowns open as absolutely positioned
+      panels and were being clipped to the box, so a long list was cut off inside it. The header
+      rounds itself instead, which keeps the corners clean without trapping the panels.
+    */
     <div className="border border-solid border-[#E5E7EB] rounded-2xl">
       <button
         type="button"
         onClick={() => setAddressExpanded((v) => !v)}
-        className="w-full flex items-center justify-between px-4 py-3 bg-[#F9F9F9] hover:bg-[#F3F4F6] transition-colors cursor-pointer"
+        className={`w-full flex items-center justify-between gap-3 px-4 py-3 bg-[#F9F9F9] hover:bg-[#F3F4F6] transition-colors cursor-pointer ${
+          addressExpanded ? "rounded-t-2xl" : "rounded-2xl"
+        }`}
       >
-        <div className="flex items-center gap-2">
-          <p className="text-[13px] font-semibold text-[#383838]">Address Information</p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="shrink-0 text-[15px] sm:text-[17px] font-bold leading-snug text-[#1A1A1A]">Address Information</p>
+          {/* Collapsed: the saved place, kept to one truncated line. A pill wide enough for
+              "Timmimoun, Algeria" pushed the heading onto two lines and filled the bar. */}
           {!addressExpanded && data.addressLine1?.trim() && (
-            <span className="text-[11px] text-[#737373] bg-white border border-[#E5E5E5] rounded-full px-2 py-0.5">
+            <span className="min-w-0 truncate text-[12px] text-[#737373]">
               {data.city ? `${data.city}, ${data.country}` : data.country}
             </span>
           )}
@@ -168,6 +182,7 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
               <label className="text-[13px] font-medium text-[#111827]">
                 Address Line 1<span className="text-[#EA3335] ml-0.5">*</span>
               </label>
+              {/* The toggle only makes sense when there is a search to switch away from. */}
               {!noKey && (
                 <button
                   type="button"
@@ -178,18 +193,34 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
                 </button>
               )}
             </div>
-            <GooglePlacesInput
-              value={data.addressLine1 ?? ""}
-              onChange={(e) => { update({ addressLine1: e.target.value }); setError(""); }}
-              onPlaceSelect={handlePlaceSelect}
-              placeholder="Start typing your address…"
-              apiKey={googleMapsApiKey || ""}
-            />
-            <p className="text-[11px] text-[#AEAEAE]">
-              {noKey
-                ? "Enter your full address below."
-                : "Select from suggestions to auto-fill country, state and city — or type manually."}
-            </p>
+
+            {/*
+              Two modes, decided by whether a Google Maps key is configured:
+              with a key, a search box that fills the rest of the address;
+              without one, a plain field and the full set of manual dropdowns below.
+            */}
+            {noKey ? (
+              <Field
+                label=""
+                required
+                placeholder="Street address"
+                {...addressField("addressLine1")}
+              />
+            ) : (
+              <GooglePlacesInput
+                value={data.addressLine1 ?? ""}
+                onChange={(e) => { update({ addressLine1: e.target.value }); setError(""); }}
+                onPlaceSelect={handlePlaceSelect}
+                placeholder="Start typing your address…"
+                apiKey={googleMapsApiKey || ""}
+              />
+            )}
+
+            {!noKey && (
+              <p className="text-[11px] text-[#AEAEAE]">
+                Select from suggestions to auto-fill country, state and city — or type manually.
+              </p>
+            )}
           </div>
 
           {/* Search mode hides these: picking a suggestion fills them behind the scenes. */}
@@ -213,7 +244,7 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                 <div className="flex flex-col gap-1">
                   <label className="text-[13px] font-medium text-[#111827]">
                     Province or State<span className="text-[#EA3335] ml-0.5">*</span>
@@ -223,7 +254,7 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
                       <input
                         readOnly
                         value={data.province}
-                        className="w-full border border-solid border-[#E5E7EB] rounded-xl px-4 py-3 text-[15px] text-[#383838] bg-[#F3F4F6] cursor-default focus:outline-none pr-16"
+                        className="w-full border border-solid border-[#E5E7EB] rounded-xl px-4 py-2.5 sm:py-3 text-[13px] sm:text-[16px] text-[#383838] bg-[#F3F4F6] cursor-default focus:outline-none pr-16"
                       />
                       <button
                         type="button"
@@ -256,7 +287,7 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
                       <input
                         readOnly
                         value={data.city}
-                        className="w-full border border-solid border-[#E5E7EB] rounded-xl px-4 py-3 text-[15px] text-[#383838] bg-[#F3F4F6] cursor-default focus:outline-none pr-16"
+                        className="w-full border border-solid border-[#E5E7EB] rounded-xl px-4 py-2.5 sm:py-3 text-[13px] sm:text-[16px] text-[#383838] bg-[#F3F4F6] cursor-default focus:outline-none pr-16"
                       />
                       <button
                         type="button"

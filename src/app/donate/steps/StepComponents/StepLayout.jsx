@@ -7,8 +7,9 @@ import { useBranding } from "@/context/BrandingContext";
 import StepProgress from "./StepProgress";
 import DonateFormHeader from "./DonateFormHeader";
 import DonationPreview from "./DonationPreview";
+import SummarySheet from "./SummarySheet";
 import { getCurrencySymbol } from "@/utils/money";
-import { ArrowNextIcon, ArrowPrevIcon, CircleCheckIcon, NoticeIcon } from "@/components/common/SvgIcon";
+import { ArrowNextIcon, ArrowPrevIcon, NoticeIcon } from "@/components/common/SvgIcon";
 
 const STEP_LABELS = [
   "Your gift",
@@ -18,8 +19,6 @@ const STEP_LABELS = [
 
 const StepLayout = ({
   step,
-  title,
-  subtitle = "Share some necessary personal information for security",
   children,
   onNext,
   onPrev,
@@ -82,7 +81,10 @@ const StepLayout = ({
   );
 
   return (
-    <main style={donationThemeStyle} className="min-h-screen bg-[#F9F9F9] pt-[88px] pb-12 sm:pb-16 px-3 sm:px-4">
+    <main
+      style={donationThemeStyle}
+      className="min-h-screen min-h-[100dvh] bg-[#F9F9F9] pt-[72px] sm:pt-[78px] pb-12 sm:pb-16 px-3 sm:px-4"
+    >
       <DonateFormHeader />
 
       {/* Form column always centered at max-w-[700px] */}
@@ -92,18 +94,20 @@ const StepLayout = ({
         {/* relative so the absolute preview is anchored here */}
         <div className="relative">
           <div className="relative bg-white rounded-2xl p-5 sm:p-6 md:p-8">
-            {data.zakatEligible && (
-              <div className="absolute top-4 right-4 sm:top-5 sm:right-5 md:top-7 md:right-7 flex items-center gap-1 bg-[#F7FFED] border border-[#38383833] rounded-full px-2.5 py-1 whitespace-nowrap">
-                <span className="text-[13px] leading-none shrink-0">{CircleCheckIcon}</span>
-                <span className="text-[11px] font-medium text-[#383838]">Zakat Eligible</span>
-              </div>
-            )}
-            <h2 className="text-xl sm:text-[24px] font-bold text-[#383838] mb-1 pr-28 sm:pr-0 leading-tight">{title}</h2>
-            <p className="text-sm text-[#8C8C8C] font-normal mb-5 sm:mb-6">{subtitle}</p>
+            {/*
+              The step title, its subtitle and the Zakat badge used to repeat here what the sticky
+              header already says — the step is named by the progress dots and the form name is at
+              the top. The badge now lives in the header. `title`/`subtitle` are kept as props so
+              callers stay explicit about which step they are, and are used for the desktop label.
+            */}
             {children}
 
-            <div className="mt-6 sm:mt-8 flex items-start sm:items-center gap-2 rounded-xl border border-[#EBEBEB] bg-[#F9F9F9] px-3 sm:px-4 py-2.5 sm:py-3">
-              <span className="shrink-0 mt-0.5 sm:mt-0">{NoticeIcon}</span>
+            {/*
+              Phone: the note moves into the sticky action bar, so it stays on screen while the
+              donor scrolls. Desktop keeps it inline, where the page is short enough to see it.
+            */}
+            <div className="mt-6 hidden sm:mt-8 sm:flex items-center gap-2 rounded-xl border border-[#EBEBEB] bg-[#F9F9F9] px-4 py-3">
+              <span className="shrink-0">{NoticeIcon}</span>
               <span className="text-[12px] text-[#AEAEAE] leading-snug">
                 Your payment is secured with 256-bit SSL encryption
               </span>
@@ -122,64 +126,53 @@ const StepLayout = ({
           )}
         </div>
 
-        {/* Mobile: step count and the summary trigger share one row above the primary action. */}
+        {/* Mobile: the running total leads this row in the brand red, with the summary trigger
+            beside it. The "Step 1 of 3" text was removed — the progress dots already show the
+            step, and the figure the donor cares about is what they are about to give. */}
         {showPreview && (
           <div className="min-[1440px]:hidden mt-5 flex items-center justify-between gap-3">
-            <span className="whitespace-nowrap text-[12px] text-[#AEAEAE]">
-              Step {displayStep} of {totalSteps}
-            </span>
-            <div className="flex min-w-0 items-center gap-3">
-              {totalAmount > 0 ? (
-                <span className="whitespace-nowrap text-[12px] text-[#737373]">
-                  Total <span className="font-semibold text-[#383838]">{sym}{totalAmount.toFixed(2)}</span>
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setSummaryOpen(true)}
-                aria-haspopup="dialog"
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] font-semibold text-[#737373] transition-colors hover:text-[#EA3335]"
-              >
-                View summary
-                <span aria-hidden="true">›</span>
-              </button>
+            <div className="flex min-w-0 flex-col">
+              {/* The red figure alone left it unclear what it counted. The label names it. */}
+              <span className="text-[11px] font-medium leading-none text-[#AEAEAE]">Total</span>
+              <span className="mt-1 min-w-0 truncate text-[24px] font-bold leading-none text-[#EA3335]">
+                {totalAmount > 0 ? `${sym}${totalAmount.toFixed(2)}` : ""}
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setSummaryOpen(true)}
+              aria-haspopup="dialog"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] font-semibold text-[#737373] transition-colors hover:text-[#EA3335]"
+            >
+              View summary
+              <span aria-hidden="true">›</span>
+            </button>
           </div>
         )}
 
-        {/* Mobile: the next/back buttons come after the summary button. */}
-        <div className="min-[1440px]:hidden mt-3">{navRow}</div>
+        {/* Mobile: the next/back buttons come after the summary button and stay reachable
+            while the step scrolls. Nothing moves in the DOM — it only stops scrolling away. */}
+        <div
+          className="min-[1440px]:hidden sticky bottom-0 z-30 -mx-3 sm:-mx-4 mt-3 border-t border-[#EBEBEB] bg-white/95 px-3 sm:px-4 pt-2.5 backdrop-blur"
+          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        >
+          {/* Always visible on a phone: the reassurance the donor needs at the moment of paying. */}
+          <p className="mb-2 flex items-center justify-center gap-1.5 text-[11px] leading-none text-[#AEAEAE] sm:hidden">
+            <span className="shrink-0">{NoticeIcon}</span>
+            Your payment is secured with 256-bit SSL encryption
+          </p>
+          {navRow}
+        </div>
 
-        {showPreview && summaryOpen ? (
-          <div className="fixed inset-0 z-50 min-[1440px]:hidden">
-            <button
-              type="button"
-              aria-label="Close donation summary"
-              onClick={() => setSummaryOpen(false)}
-              className="absolute inset-0 bg-[#111827]/40 backdrop-blur-[2px]"
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Donation summary"
-              className="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t border-[#E5E5E5] bg-white pt-2 shadow-2xl"
-              style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
-            >
-              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#E5E5E5]" />
-              <div className="flex items-center justify-between px-4 pb-1">
-                <p className="text-[13px] font-semibold text-[#383838]">Donation summary</p>
-                <button
-                  type="button"
-                  onClick={() => setSummaryOpen(false)}
-                  className="rounded-lg px-2 py-1 text-[12px] font-semibold text-[#737373] transition-colors hover:bg-[#F5F5F5] hover:text-[#383838] cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-              <DonationPreview currentStep={step} showHeading={false} />
-            </div>
-          </div>
-        ) : null}
+        {showPreview && (
+          <SummarySheet
+            open={summaryOpen}
+            onClose={() => setSummaryOpen(false)}
+            hiddenClassName="min-[1440px]:hidden"
+          >
+            <DonationPreview currentStep={step} showHeading={false} />
+          </SummarySheet>
+        )}
 
         <p className="mt-4 hidden px-2 text-center text-[12px] text-[#AEAEAE] min-[1440px]:block">
           Step {displayStep} of {totalSteps} — Your information is secure and encrypted.

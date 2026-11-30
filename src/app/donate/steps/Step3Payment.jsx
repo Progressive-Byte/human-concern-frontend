@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useDonation } from "@/context/DonationContext";
+import { useBranding } from "@/context/BrandingContext";
 import { useStepNavigation } from "@/hooks/useStepNavigation";
 import { apiRequest } from "@/services/api";
 import { submitScheduleEditForm } from "@/services/donationService";
@@ -17,6 +18,7 @@ import StepProgress from "./StepComponents/StepProgress";
 import DonateFormHeader from "./StepComponents/DonateFormHeader";
 import PaymentGatewaySelector from "./StepComponents/Step3components/PaymentGatewaySelector";
 import DonationPreview from "./StepComponents/DonationPreview";
+import SummarySheet from "./StepComponents/SummarySheet";
 import OneTimeUpsell from "./StepComponents/Step3components/OneTimeUpsell";
 import PaymentPanel from "./StepComponents/Step3components/PaymentPanel";
 import { buildSubmitBody, buildEditPayload, normalizeNoteFields } from "./StepComponents/Step3components/buildSubmitBody";
@@ -28,6 +30,7 @@ const Step3Payment = () => {
   const router = useRouter();
   const isPreview = pathname.startsWith("/admin/forms/preview");
   const { data, update } = useDonation();
+  const { donationThemeStyle } = useBranding();
   const { handlePrev } = useStepNavigation();
 
   const isEditMode = useMemo(() => {
@@ -110,7 +113,14 @@ const Step3Payment = () => {
     : 0;
 
   const addOnsTotal = Number(data.addOnsTotal ?? 0);
-  const grandTotal = baseDonation + addOnsTotal + tipAmount;
+  /*
+    For a recurring plan the tip is charged with every payment, so the running total is the
+    PER-PAYMENT figure ("what the next charge will be") rather than the whole commitment plus one
+    tip. A one-time donation has a single charge, where both readings are the same.
+  */
+  const grandTotal = isRecurring
+    ? Number((tipBasis + tipAmount).toFixed(2))
+    : Number((baseDonation + addOnsTotal + tipAmount).toFixed(2));
 
   const { amount: firstPaymentAmount, date: firstPaymentDate } = computeFirstPayment({
     isRecurring,
@@ -308,18 +318,84 @@ const Step3Payment = () => {
 
   const base = data.campaign ? `/${data.campaign}` : "/donate";
 
+  /*
+    The pay screen keeps its own two-column shell, but the summary now behaves like every other
+    step: on a phone it is a sheet behind "View summary", not a block above the card form. The
+    total and the trigger sit in the same sticky row the wizard uses.
+  */
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  /* The card form portals its pay button into this slot, so on a phone the bar sits last —
+     under the total row — the same order every other step uses. */
+  const [payBarSlot, setPayBarSlot] = useState(null);
+  const payTotal = Number(firstPaymentAmount || grandTotal || 0);
+
+  useEffect(() => {
+    if (!summaryOpen) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [summaryOpen]);
+
   if (phase === "pay") {
     return (
-      <main className="min-h-screen bg-[#F9F9F9] pt-[88px] pb-16 px-4">
+      <main
+        style={donationThemeStyle}
+        className="min-h-screen min-h-[100dvh] bg-[#F9F9F9] pt-[72px] sm:pt-[78px] pb-0 lg:pb-16 px-3 sm:px-4"
+      >
         <DonateFormHeader maxWidth="max-w-5xl" />
         <div className="max-w-5xl mx-auto">
           <StepProgress current={3} />
+
           <div className="flex flex-col lg:flex-row items-start gap-5">
             <div className="flex-1 min-w-0 w-full">
-              <PaymentPanel />
+              <PaymentPanel actionSlot={payBarSlot} />
             </div>
-            <DonationPreview currentStep={3} />
+
+            {/* Desktop keeps the summary as a side column. */}
+            <div className="hidden lg:block">
+              <DonationPreview currentStep={3} />
+            </div>
           </div>
+
+          {/* Phone: the running total and the summary trigger, exactly as on steps 1 and 2. */}
+          <div className="mt-5 flex items-center justify-between gap-3 lg:hidden">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-[11px] font-medium leading-none text-[#AEAEAE]">Total</span>
+              <span className="mt-1 min-w-0 truncate text-[24px] font-bold leading-none text-[#EA3335]">
+                {payTotal > 0 ? `${sym}${payTotal.toFixed(2)}` : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSummaryOpen(true)}
+              aria-haspopup="dialog"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] font-semibold text-[#737373] transition-colors hover:text-[#EA3335]"
+            >
+              View summary
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          {/* The pay button lands here — under the total row, sticking to the bottom edge,
+              which is the order every other step uses. Preview has no card form, so the slot
+              is not rendered there and would otherwise be an empty bar. */}
+          {!isPreview && (
+            <div
+              ref={setPayBarSlot}
+              className="lg:hidden sticky bottom-0 z-30 -mx-3 sm:-mx-4 mt-3 border-t border-[#EBEBEB] bg-white/95 px-3 sm:px-4 pt-2.5 backdrop-blur"
+              style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+            />
+          )}
+
+          <SummarySheet
+            open={summaryOpen}
+            onClose={() => setSummaryOpen(false)}
+            hiddenClassName="lg:hidden"
+          >
+            <DonationPreview currentStep={3} showHeading={false} />
+          </SummarySheet>
         </div>
       </main>
     );
@@ -338,8 +414,6 @@ const Step3Payment = () => {
   return (
     <StepLayout
       step={3}
-      title="Payment"
-      subtitle="Review your donation and choose how to pay"
       onNext={handleStartPayment}
       onPrev={() => handlePrev(2)}
       prevLabel="Back"

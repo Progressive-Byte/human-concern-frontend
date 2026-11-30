@@ -10,6 +10,10 @@ const BrandingContext = createContext({
   primaryColor: DEFAULT_PRIMARY,
   accentColor: DEFAULT_ACCENT,
   donationPrimaryColor: "",
+  progressBarColor: "",
+  resolvedProgressBarColor: DEFAULT_PRIMARY,
+  showProgressBar: true,
+  showStepIndicator: true,
   donationThemeStyle: {},
   googleMapsApiKey: null,
 });
@@ -85,6 +89,10 @@ export function BrandingProvider({ children }) {
     primaryColor: DEFAULT_PRIMARY,
     accentColor: DEFAULT_ACCENT,
     donationPrimaryColor: "",
+    progressBarColor: "",
+    // true until Settings says otherwise, so the bar a site already has never disappears silently.
+    showProgressBar: true,
+    showStepIndicator: true,
     logoPath: "",
     // null = still loading, '' = loaded but not configured, string = the key.
     googleMapsApiKey: null,
@@ -112,6 +120,9 @@ export function BrandingProvider({ children }) {
         primaryColor: normalizeHex(branding?.primaryColor, DEFAULT_PRIMARY),
         accentColor: normalizeHex(branding?.accentColor, DEFAULT_ACCENT),
         donationPrimaryColor: normalizeHex(branding?.donationPrimaryColor, ""),
+        progressBarColor: normalizeHex(branding?.progressBarColor, ""),
+        showProgressBar: branding?.showProgressBar !== false,
+        showStepIndicator: branding?.showStepIndicator !== false,
         logoPath: branding?.logo?.path ? String(branding.logo.path) : "",
         googleMapsApiKey: String(integrations?.googleMapsApiKey || ""),
       });
@@ -130,9 +141,22 @@ export function BrandingProvider({ children }) {
     () => buildPrimaryStyle(brandingState.donationPrimaryColor || brandingState.primaryColor),
     [brandingState.donationPrimaryColor, brandingState.primaryColor]
   );
+
+  /*
+    The donation form's header bar fill. Falls back to the donation colour, then the primary one,
+    so a site that never sets it still gets a sensible bar.
+  */
+  const resolvedProgressBarColor = useMemo(
+    () => normalizeHex(
+      brandingState.progressBarColor || brandingState.donationPrimaryColor || brandingState.primaryColor,
+      DEFAULT_PRIMARY
+    ),
+    [brandingState.progressBarColor, brandingState.donationPrimaryColor, brandingState.primaryColor]
+  );
+
   const value = useMemo(
-    () => ({ ...brandingState, donationThemeStyle }),
-    [brandingState, donationThemeStyle]
+    () => ({ ...brandingState, resolvedProgressBarColor, donationThemeStyle }),
+    [brandingState, resolvedProgressBarColor, donationThemeStyle]
   );
 
   return (

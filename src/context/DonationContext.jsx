@@ -60,6 +60,8 @@ const initialState = {
   utm_campaign: "",
   utm_term: "",
   utm_content: "",
+  // The query parameters this visit arrived with, kept for attribution on the donation.
+  linkParams: { amount: "", currency: "", paymentType: "", cause: "" },
 };
 
 function hashIntentFields(state) {
@@ -77,7 +79,41 @@ export function DonationProvider({ children }) {
     if (typeof window === "undefined") return initialState;
     try {
       const saved = sessionStorage.getItem(STORAGE_KEY);
-      const parsed = saved ? { ...initialState, ...JSON.parse(saved) } : initialState;
+      const parsed = saved ? { ...initialState, ...JSON.parse(saved) } : { ...initialState };
+
+      /*
+        The campaign page's Donate button links here with ?amount=&currency= — the amount the
+        donor actually picked. Seed it before the first render, otherwise useGiftAmountSchedule
+        captures the admin default in useState and the URL value is ignored for the whole flow.
+      */
+      const params = new URLSearchParams(window.location.search);
+      const urlAmount = Number(params.get("amount"));
+      const hasUrlAmount = Boolean(params.get("amount")) && Number.isFinite(urlAmount) && urlAmount > 0;
+      if (hasUrlAmount) {
+        parsed.amount = urlAmount;
+        /*
+          The URL's amount is the donor's choice for THIS click, so it must beat anything a
+          previous visit left behind — an old donorAmount in sessionStorage otherwise wins inside
+          useGiftAmountSchedule and the donor is charged an amount they did not pick.
+        */
+        parsed.donorAmount = null;
+        parsed.amountTier = null;
+      }
+      const urlCurrency = String(params.get("currency") || "").trim().toUpperCase();
+      if (urlCurrency) parsed.currency = urlCurrency;
+
+      /*
+        Link settings, recorded on the donation. These are the parameters that pre-selected
+        something on this visit, so a report can later say which link produced a gift. Unknown
+        values are recorded too — the point is to know what the donor was sent, not to judge it.
+      */
+      parsed.linkParams = {
+        amount:  String(params.get("amount") || "").trim(),
+        currency: String(params.get("currency") || "").trim(),
+        paymentType: String(params.get("paymentType") || "").trim(),
+        cause:   String(params.get("cause") || "").trim(),
+      };
+
       const existingKey = loadIdempotencyKey(IDEM_SESSION_KEY);
       if (existingKey && !parsed.idempotencyKey) parsed.idempotencyKey = existingKey;
       if (!parsed.idempotencyKey) {

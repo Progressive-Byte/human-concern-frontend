@@ -55,7 +55,9 @@ const FormRowActions = ({ item, onRefresh, campaignIdFilter = "" }) => {
   /**
    * Public link for this specific donation form.
    *
-   * A complex form lives on this platform's own site: {home}/{slug}/1.
+   * A complex form lives on this platform's own site: {home}/{slug}/1. The link carries no
+   * settings — the form reads any query parameters it understands on its own, so an integrator
+   * can append them by hand.
    * A simple form is drawn by the HCUSA site, on its standalone page: {hcusaSiteUrl}/donate/form.
    * `siteUrl` is the API and would be wrong for both.
    */

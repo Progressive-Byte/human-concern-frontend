@@ -6,7 +6,7 @@ import Section from "@/components/ui/Section";
 import { useDonation } from "@/context/DonationContext";
 import { generateDatesInRange } from "./countOccurrences";
 import { distributeAmount } from "@/utils/causeSplit";
-import { computeFirstPayment, resolveFirstInstallment } from "./firstPayment";
+import { computeFirstPayment, resolveFirstInstallment, tipOnBase } from "./firstPayment";
 
 const CURRENCY_SYMBOLS = { USD: "$", GBP: "£", EUR: "€", CAD: "CA$" };
 
@@ -41,11 +41,10 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
   // grandTotalBase: for recurring show per-payment amount, for one-time show full amount
   const grandTotalBase = isRecurring ? effectiveAmountTier : baseTotal;
 
-  const customTipParsed = data.customTipAmount !== "" && data.customTipAmount != null
-    ? Math.max(0, Number(data.customTipAmount) || 0)
-    : null;
-  // Recurring tips apply to the FIRST payment (the full tip is charged with installment #1),
-  // matching Step3Addons; one-time keeps using the total.
+  /*
+    The tip is charged with EVERY payment, so its amount is the per-payment figure, not a
+    one-time extra. `tipBasis` is what one payment's base is for a recurring plan.
+  */
   const tipBasis = isRecurring
     ? resolveFirstInstallment({
         isRecurring,
@@ -55,14 +54,12 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
       }).base
     : baseTotal;
 
-  const tipAmount = (currentStep >= 1 && enableTipping)
-    ? (customTipParsed !== null
-        ? customTipParsed
-        : data.tipPct
-          ? Math.round(tipBasis * data.tipPct) / 100
-          : 0)
+  const tipPerPayment = (currentStep >= 1 && enableTipping)
+    ? tipOnBase({ base: tipBasis, tipPct: data.tipPct, customTipAmount: data.customTipAmount })
     : 0;
-  const hasTip     = tipAmount > 0;
+  // One-time donations have a single payment, so its tip is simply the full charge's tip.
+  const tipAmount = tipPerPayment;
+  const hasTip = tipAmount > 0;
   const showAddons = currentStep >= 1 && (data.addOnBreakdown?.length > 0 || hasTip);
   const isSpecificDates  = isRecurring && data.scheduleType === "specific_dates";
   const isDateRange      = isRecurring && data.scheduleType === "date_range";
@@ -98,9 +95,8 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
     });
   }, [isDateRange, data.scheduleConfig, effectiveAmountTier]);
 
-  // The backend charges the first instalment plus ALL add-ons and the tip
-  // (installment1Amount = installments[0].baseAmount + extrasOnce). Show that exact
-  // first charge so the recurring summary isn't read as "every payment costs this".
+  // The first charge is the first instalment plus every one-time extra (add-ons) and that
+  // instalment's own tip. Show it so the recurring summary isn't read as "every payment costs this".
   const { amount: firstPayment, date: firstPaymentDate } = computeFirstPayment({
     isRecurring,
     scheduleType: data.scheduleType,
@@ -123,7 +119,7 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
     <div className="lg:sticky lg:top-[172px] self-start w-full lg:w-[272px] shrink-0">
       <div className="bg-white rounded-2xl p-5">
         {showHeading ? (
-          <p className="text-[13px] font-semibold text-[#383838] mb-3">Donation Summary</p>
+          <p className="text-[15px] sm:text-[17px] font-bold leading-snug text-[#1A1A1A] mb-3">Donation Summary</p>
         ) : null}
 
         <div className="flex flex-col">
@@ -341,10 +337,12 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
           )}
 
           {showAddons && hasTip && (
-            <Section label="Tip">
+            <Section label={isRecurring ? "Tip (each payment)" : "Tip"}>
               <div className="flex items-center justify-between">
                 <p className="text-[12px] text-[#8C8C8C]">
-                  {customTipParsed !== null ? "Custom amount" : `${data.tipPct}% of ${isRecurring ? "first payment" : "donation"}`}
+                  {data.customTipAmount !== "" && data.customTipAmount != null
+                    ? "Custom amount"
+                    : `${data.tipPct}% of ${isRecurring ? "each payment" : "donation"}`}
                 </p>
                 <p className="text-[12px] font-medium text-[#383838]">
                   {sym}{tipAmount.toFixed(2)}
@@ -376,13 +374,49 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
             </div>
           )}
 
+          {/*
+            Recurring: two figures, because there are two different questions.
+            "Due today" is what the card is charged now — it matches the sticky bar and the pink
+            first-payment box. The whole commitment sits underneath, named as a sum so it is never
+            read as a charge taken now.
+            One-time: a single charge, so one "Total" is enough.
+          */}
           {showPayment && (
-            <div className="flex items-center justify-between pt-3.5">
-              <p className="text-[13px] font-semibold text-[#383838]">Total</p>
-              <p className="text-[20px] font-bold text-[#EA3335] leading-none">
-                {sym}{(baseTotal + (data.addOnsTotal ?? 0) + tipAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </p>
-            </div>
+            isRecurring ? (
+              <>
+                <div className="flex items-center justify-between pt-3.5">
+                  <p className="text-[13px] font-semibold text-[#383838]">Due today</p>
+                  <p className="text-[20px] font-bold text-[#EA3335] leading-none">
+                    {sym}{firstPayment.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                </div>
+                {/*
+                  An open-ended plan has no fixed count — its horizon is only a scheduling window,
+                  so a "total over N" would state a commitment that was never made. Show the
+                  per-payment figure instead.
+                */}
+                <div className="mt-2 flex items-center justify-between border-t border-[#E5E5E5] pt-2">
+                  <p className="text-[11px] text-[#8C8C8C]">
+                    {data.openEnded
+                      ? "Then each payment"
+                      : `Total over ${data.installmentCount ?? 1} payment${(data.installmentCount ?? 1) !== 1 ? "s" : ""}`}
+                  </p>
+                  <p className="text-[12px] font-semibold text-[#383838] tabular-nums">
+                    {sym}{(data.openEnded
+                      ? effectiveAmountTier + tipAmount
+                      : baseTotal + (data.addOnsTotal ?? 0) + tipAmount * (data.installmentCount ?? 1)
+                    ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center justify-between pt-3.5">
+                <p className="text-[13px] font-semibold text-[#383838]">Total</p>
+                <p className="text-[20px] font-bold text-[#EA3335] leading-none">
+                  {sym}{(baseTotal + (data.addOnsTotal ?? 0) + tipAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+            )
           )}
 
         </div>

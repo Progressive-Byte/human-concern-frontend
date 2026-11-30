@@ -60,7 +60,7 @@ const DateRangeSection = ({
                     title={minDays > 1 ? `Needs at least ${minDays} days` : undefined}
                     className={`px-4 py-2 rounded-xl border text-[12px] font-medium transition-all ${
                       active
-                        ? "border-[#EA3335] bg-[#FFF5F5] text-[#EA3335]"
+                        ? "border-[#EA3335] bg-white text-[#EA3335]"
                         : "border-[#E5E5E5] bg-white text-[#737373] hover:border-[#EA3335]/40 cursor-pointer"
                     }`}
                   >
@@ -87,7 +87,7 @@ const DateRangeSection = ({
                   max={15}
                   value={customInterval}
                   onChange={(e) => onCustomInterval(e.target.value)}
-                  className="w-20 px-3 py-2 rounded-lg border border-[#E5E5E5] text-[14px] text-[#383838] text-center outline-none focus:border-[#EA3335] bg-white"
+                  className="w-20 px-3 py-2 rounded-lg border border-[#E5E5E5] text-[13px] sm:text-[16px] text-[#383838] text-center outline-none focus:border-[#EA3335] bg-white"
                 />
                 <span className="text-[13px] font-medium text-[#383838]">
                   day{customInterval !== 1 ? "s" : ""}
@@ -116,7 +116,7 @@ const DateRangeSection = ({
                         }}
                         className={`px-3 py-1.5 rounded-lg border text-[12px] font-medium transition-all cursor-pointer ${
                           active
-                            ? "border-[#EA3335] bg-[#FFF5F5] text-[#EA3335]"
+                            ? "border-[#EA3335] bg-white text-[#EA3335]"
                             : "border-[#E5E5E5] bg-white text-[#737373] hover:border-[#EA3335]/40"
                         }`}
                       >

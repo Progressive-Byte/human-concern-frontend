@@ -65,7 +65,7 @@ const AmountSelector = ({
       ? adminDefaultBase
       : suggestedAmounts[0] ?? null;
 
-  // On mount only: find which base preset matches the initial amount (reverse-convert)
+  // On mount only: find which base preset matches the initial amount (reverse-convert).
   const { initialBase, isCustomInit } = useMemo(() => {
     const r = rateMap[currency] ?? 1;
     const base = initialAmount
@@ -80,6 +80,35 @@ const AmountSelector = ({
   const [selectedBase, setSelectedBase]           = useState(initialBase ?? suggestedAmounts[0] ?? null);
   const [customAmount, setCustomAmount]           = useState(isCustomInit ? String(Math.round(Number(initialAmount) * 100) / 100) : "");
   const [customAmountError, setCustomAmountError] = useState("");
+
+  /*
+    `initialAmount` can arrive after the first render: on a client-side navigation the provider
+    mounts before the router exposes the new query string, so the donor's ?amount= lands a tick
+    later. Without this the tiles keep showing the admin default and the donor's pick is lost.
+    Only adopt it while the donor has not chosen anything themselves.
+  */
+  const donorTouchedAmount = useRef(false);
+  const adoptedInitialRef  = useRef(Number(initialAmount) || 0);
+  useEffect(() => {
+    const next = Number(initialAmount) || 0;
+    if (!next || next === adoptedInitialRef.current) return;
+    adoptedInitialRef.current = next;
+    if (donorTouchedAmount.current) return;
+
+    const r = rateMap[currency] ?? 1;
+    const matched = suggestedAmounts.find(
+      (b) => Math.abs(Math.round(b * r) - next) < 0.01 || Math.abs(b - next / r) < 0.01
+    );
+    if (matched !== undefined) {
+      setSelectedBase(matched);
+      setCustomAmount("");
+    } else {
+      setSelectedBase(null);
+      setCustomAmount(String(Math.round(next * 100) / 100));
+    }
+    setCustomAmountError("");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAmount]);
   // Amount starts locked to the pre-selected value; the donor must explicitly
   // click "Change amount" to modify it, mirroring Step1Info's field lock pattern.
   const [locked, setLocked] = useState(true);
@@ -109,15 +138,15 @@ const AmountSelector = ({
     ? Number(customAmount)
     : toPresetAmount(selectedBase ?? 0);
 
-  // Admin description for a preset. A typed custom amount has no preset, so it has none.
+  // Admin description for a preset, shown on the tiles inside the picker.
   const descriptionFor = (base) =>
     suggestedAmountsData.find((a) => Number(a?.value) === Number(base))?.description ?? "";
-  const currentDescription = selectedBase !== null && !customAmount ? descriptionFor(selectedBase) : "";
 
   const uniformTotal  = effectiveAmount * occurrences;
   const displayTotal  = (overrideTotal !== null && overrideTotal !== undefined) ? overrideTotal : uniformTotal;
 
   const handleTileClick = (base) => {
+    donorTouchedAmount.current = true;
     setSelectedBase(base);
     setCustomAmount("");
     setCustomAmountError("");
@@ -139,6 +168,7 @@ const AmountSelector = ({
   }, [currency]);
 
   const handleCustomChange = (e) => {
+    donorTouchedAmount.current = true;
     const val = e.target.value;
     setCustomAmount(val);
     setSelectedBase(null);
@@ -182,27 +212,32 @@ const AmountSelector = ({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        {/*
+          Locked: the chosen amount and the Change action on one boxed row, so the figure is not
+          left floating in empty space. The box is mobile only; desktop keeps the plain row.
+        */}
+        {/*
+          `mb-3` only while unlocked: it separates this row from the amount tiles below it. In the
+          locked state nothing follows inside this block, so the margin just added a void under the
+          box that stacked with the gap of the section below.
+        */}
+        <div className={`flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] px-3 py-2.5 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 ${
+          locked ? "" : "mb-3"
+        }`}>
           {locked ? (
-            // Locked: the chosen amount sits inline here — compact, not a big dead tile.
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-              <span className="text-[22px] font-bold leading-none whitespace-nowrap text-[#EA3335]">
-                {sym}{formatDisplay(effectiveAmount)}
-              </span>
-              {currentDescription && (
-                <span className="text-[12px] leading-snug text-[#737373]">{currentDescription}</span>
-              )}
-            </div>
+            <span className="min-w-0 truncate text-[22px] font-bold leading-none text-[#EA3335]">
+              {sym}{formatDisplay(effectiveAmount)}
+            </span>
           ) : recurringLabel ? (
             <label className="block text-[13px] font-medium text-[#383838]">{recurringLabel}</label>
           ) : <span />}
           <button
             type="button"
             onClick={() => setLocked((prev) => !prev)}
-            className={`inline-flex self-start items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer select-none whitespace-nowrap sm:self-auto ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer select-none whitespace-nowrap ${
               locked
                 ? "border-[#E5E7EB] bg-white text-[#383838] hover:border-[#EA3335]/50 hover:text-[#EA3335]"
-                : "border-[#EA3335]/40 bg-[#FFF5F5] text-[#EA3335] hover:bg-[#FFEBEB]"
+                : "border-[#055A46]/40 bg-[#F0F5F4] text-[#055A46] hover:bg-[#DCE8E5]"
             }`}
           >
             {locked ? (
@@ -212,7 +247,11 @@ const AmountSelector = ({
           </button>
         </div>
         {!locked && (
-          <div className="grid grid-cols-2 gap-3">
+          /*
+            Phone: one amount per row, full width — amount on the left, the admin's description
+            on the right. Desktop keeps the original two-up grid of centred tiles.
+          */
+          <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:gap-3">
             {suggestedAmounts.map((base) => {
               const displayAmt = toPresetAmount(base);
               const active     = selectedBase === base && !customAmount;
@@ -222,17 +261,20 @@ const AmountSelector = ({
                   key={base}
                   type="button"
                   onClick={() => handleTileClick(base)}
-                  className={`flex flex-col items-center justify-center rounded-2xl px-3 py-4 border transition-all duration-200 ${
+                  title={desc || undefined}
+                  className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 border text-left transition-all duration-200 sm:flex-col sm:justify-center sm:px-3 sm:py-4 sm:text-center ${
                     active
-                      ? "border-[#EA3335] bg-[#FFF5F5] cursor-pointer"
+                      ? "border-[#EA3335] bg-white cursor-pointer"
                       : "border-[#E5E5E5] bg-white hover:border-[#EA3335]/40 cursor-pointer"
                   }`}
                 >
-                  <span className={`text-[19px] font-bold leading-none whitespace-nowrap ${active ? "text-[#EA3335]" : "text-[#383838]"}`}>
+                  <span className={`shrink-0 text-[17px] sm:text-[19px] font-bold leading-none whitespace-nowrap tabular-nums ${active ? "text-[#EA3335]" : "text-[#383838]"}`}>
                     {sym}{formatDisplay(displayAmt)}
                   </span>
                   {desc && (
-                    <span className="mt-2 text-center text-[12px] leading-snug text-[#737373]">{desc}</span>
+                    <span className="min-w-0 text-right text-[12px] leading-snug text-[#737373] sm:mt-2 sm:text-center">
+                      {desc}
+                    </span>
                   )}
                 </button>
               );
@@ -247,7 +289,7 @@ const AmountSelector = ({
             <label className="block text-[13px] font-medium text-[#383838] mb-2">Custom Amount</label>
             <div className={`flex items-center rounded-xl border transition-colors ${
               customAmountError || customAmount
-                ? "border-[#EA3335] bg-[#FFF5F5]"
+                ? "border-[#EA3335] bg-white"
                 : "border-[#E5E5E5] bg-white focus-within:border-[#EA3335]"
             }`}>
               <span className="pl-4 pr-1 shrink-0 font-medium text-[15px] text-[#737373]">{sym}</span>
@@ -259,7 +301,7 @@ const AmountSelector = ({
                 placeholder={`Enter amount (min ${formatDisplay(convertedMin)})`}
                 min={convertedMin}
                 max={convertedMax}
-                className="flex-1 pr-4 py-3 text-[15px] outline-none bg-transparent text-[#383838]"
+                className="flex-1 pr-4 py-2.5 sm:py-3 text-[13px] sm:text-[16px] outline-none bg-transparent text-[#383838]"
               />
             </div>
             {customAmountError && (

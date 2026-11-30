@@ -104,7 +104,11 @@ const Step1Gift = ({ campaignSlug }) => {
     defaultPerDate,
     makeUpMissedDates,
     causeLabelById,
-  } = useGiftAmountSchedule();
+    showSplitChoice,
+  } = useGiftAmountSchedule({
+    urlAmount: searchParams.get("amount"),
+    urlPaymentType: searchParams.get("paymentType"),
+  });
 
   const {
     campaignAddOns,
@@ -229,6 +233,35 @@ const Step1Gift = ({ campaignSlug }) => {
   const selectedCauseIds = data.causeIds ?? [];
   const causeSplit       = data.causeSplit ?? {};
 
+  /*
+    A URL may name a cause, the same way a UTM tag carries a value. Matching is by name because
+    that is what an integrator can read off the admin panel and type by hand.
+
+    It behaves like a UTM parameter: an unmatched name changes nothing at all — the parameter
+    stays in the address bar, the form simply ignores it. It also runs once, so a donor who then
+    ticks or unticks causes is never overridden.
+  */
+  const appliedCauseParamRef = useRef("");
+  useEffect(() => {
+    const wanted = String(searchParams.get("cause") ?? "").trim().toLowerCase();
+    if (!wanted) return;
+    if (appliedCauseParamRef.current === wanted) return;
+    if (causes.length === 0) return;          // config not loaded yet
+    appliedCauseParamRef.current = wanted;
+
+    const matches = causes.filter((c) => String(c.label ?? "").trim().toLowerCase() === wanted);
+    if (matches.length === 0) return;         // no match: leave the form as it is
+
+    const nextIds = matches.map((c) => c.id);
+    update({
+      causeIds: nextIds,
+      causes: matches.map((c) => c.label),
+      causeSplit: fitSplit({ causeIds: nextIds }),
+    });
+    setManualSplitIds([]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [causes, searchParams]);
+
   const toggleCause = (cause) => {
     const isSelected = selectedCauseIds.includes(cause.id);
     const nextIds = isSelected
@@ -345,28 +378,34 @@ const Step1Gift = ({ campaignSlug }) => {
   return (
     <StepLayout
       step={1}
-      title="Your gift"
-      subtitle="Choose your cause, how often you give, the amount, and any extra gifts"
       onNext={validateAndNext}
       nextLabel="Continue"
     >
       <div className="flex flex-col gap-6">
 
+        {/*
+          The amount and the one-time/recurring switch are one decision, so they sit in a single
+          group with a tight gap. Before this they were two siblings under the outer 24px gap,
+          which left a visible void now that the heading above the switch is gone.
+        */}
+        <div className="flex flex-col gap-2.5">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <SectionStep num={1} title="Donation Amount & Cause" />
+          <div className="flex items-start justify-between gap-2">
+            <SectionStep title="Amount" />
             <select
               value={data.currency ?? "USD"}
               onChange={(e) => update({ currency: e.target.value })}
               disabled={isEditMode}
-              className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-medium outline-none transition-colors ${
+              aria-label="Currency"
+              className={`shrink-0 rounded-lg border px-2 sm:px-2.5 py-1.5 text-[12px] font-medium outline-none transition-colors ${
                 isEditMode
                   ? "border-[#E5E5E5] bg-[#F9FAFB] text-[#9CA3AF] cursor-not-allowed"
                   : "border-[#E5E5E5] bg-white text-[#383838] focus:border-[#EA3335] cursor-pointer"
               }`}
             >
+              {/* The currency code alone. The symbol is already shown on the amount. */}
               {currencyOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                <option key={opt.value} value={opt.value}>{opt.value}</option>
               ))}
             </select>
           </div>
@@ -403,49 +442,13 @@ const Step1Gift = ({ campaignSlug }) => {
           />
         </div>
 
-        <CauseSelector
-          causes={causes}
-          selectedCauseIds={selectedCauseIds}
-          toggleCause={toggleCause}
-          causeSplit={causeSplit}
-          totalAmount={effectiveAmount}
-          sym={sym}
-          onSplitChange={handleSplitChange}
-          onResetSplit={handleResetSplit}
-        />
-
-        {causeDropdown?.options?.length ? (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-semibold text-[#383838]">
-              {causeDropdown.label}
-              {causeDropdown.required && <span className="text-[#EA3335] ml-0.5">*</span>}
-            </label>
-            <select
-              value={causeDropdownValue}
-              onChange={(e) => {
-                const next = e.target.value;
-                setCauseDropdownValue(next);
-                update({ causeDropdownValue: next });
-                if (error) setError("");
-              }}
-              className="w-full rounded-xl border border-[#E5E5E5] bg-white px-3 py-2.5 text-[14px] text-[#383838] outline-none transition focus:border-[#EA3335] cursor-pointer"
-            >
-              <option value="">Select an option</option>
-              {causeDropdown.options.map((option, index) => (
-                <option key={option.id || index} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            {causeDropdown.helpText ? (
-              <p className="text-[12px] text-[#737373]">{causeDropdown.helpText}</p>
-            ) : null}
-          </div>
-        ) : null}
-
         {allowRecurring && (
-          <div className="flex flex-col gap-3">
-            <SectionStep num={2} title="How would you like to give?" />
+          <div className="flex flex-col">
+            {/*
+              The "How would you like to give?" heading was removed. The toggle names its own two
+              options, so it explains itself — the heading only added a line of height above a
+              control that already reads clearly.
+            */}
             <div className="relative flex rounded-full bg-[#F5F5F5] p-1">
               <span
                 aria-hidden="true"
@@ -487,12 +490,57 @@ const Step1Gift = ({ campaignSlug }) => {
             </div>
           </div>
         )}
+        </div>
+
+        <CauseSelector
+          causes={causes}
+          selectedCauseIds={selectedCauseIds}
+          toggleCause={toggleCause}
+          causeSplit={causeSplit}
+          totalAmount={effectiveAmount}
+          sym={sym}
+          onSplitChange={handleSplitChange}
+          onResetSplit={handleResetSplit}
+        />
+
+        {causeDropdown?.options?.length ? (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[13px] font-semibold text-[#383838]">
+              {causeDropdown.label}
+              {causeDropdown.required && <span className="text-[#EA3335] ml-0.5">*</span>}
+            </label>
+            <select
+              value={causeDropdownValue}
+              onChange={(e) => {
+                const next = e.target.value;
+                setCauseDropdownValue(next);
+                update({ causeDropdownValue: next });
+                if (error) setError("");
+              }}
+              className="w-full cursor-pointer rounded-xl border border-[#E5E5E5] bg-white px-3 py-2 text-[14px] text-[#383838] outline-none transition focus:border-[#EA3335] sm:py-2.5"
+            >
+              <option value="">Select an option</option>
+              {causeDropdown.options.map((option, index) => (
+                <option key={option.id || index} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {causeDropdown.helpText ? (
+              <p className="text-[12px] text-[#737373]">{causeDropdown.helpText}</p>
+            ) : null}
+          </div>
+        ) : null}
 
         {isRecurring && (
           <>
-            {allowRecurringSplit && (
+            {/*
+              Hidden when the form has no end date: an open-ended plan has no fixed number of
+              payments to divide, so "pay this amount each date" is the only honest choice.
+            */}
+            {showSplitChoice && (
               <div className="flex flex-col gap-3">
-                <SectionStep num={3} title="How to split?" />
+                <SectionStep title="How to split?" />
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   {splitModes.map((mode) => {
                     const active = splitMode === mode.value;
@@ -502,7 +550,7 @@ const Step1Gift = ({ campaignSlug }) => {
                         type="button"
                         onClick={() => handleSplitModeChange(mode.value)}
                         className={`w-full sm:flex-1 flex items-center gap-3.5 rounded-2xl px-4 sm:px-5 py-4 border text-left transition-all duration-200 cursor-pointer min-h-[84px] ${
-                          active ? "border-[#EA3335] bg-[#FFF5F5]" : "border-[#E5E5E5] bg-white hover:border-[#EA3335]/40"
+                          active ? "border-[#EA3335] bg-white" : "border-[#E5E5E5] bg-white hover:border-[#EA3335]/40"
                         }`}
                       >
                         <div className="min-w-0">
@@ -517,7 +565,7 @@ const Step1Gift = ({ campaignSlug }) => {
             )}
 
             <div className="flex flex-col gap-3">
-              <SectionStep num={allowRecurringSplit ? 4 : 3} title="Choose a schedule" />
+              <SectionStep title="Choose a schedule" />
               <RecurringSchedule
                 sym={sym}
                 effectiveAmount={defaultPerDate}
@@ -540,19 +588,25 @@ const Step1Gift = ({ campaignSlug }) => {
         )}
 
         {campaignAddOns.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <SectionStep num={5} title="Add-ons / special giving" />
-            <p className="text-[12px] text-[#737373] -mt-1">
-              These are additional gifts. Each one is added on top of your donation and sent to its own fund.
-            </p>
-            <AddOnsList
-              campaignAddOns={campaignAddOns}
-              sym={sym}
-              addOnEnabled={addOnEnabled}
-              setAddOnEnabled={setAddOnEnabled}
-              addOnInputs={addOnInputs}
-              updateAddOnInput={updateAddOnInput}
-            />
+          /* Same boxed treatment as the Address block: a grey header naming the section,
+             then the rows. Keeps the two optional sections in the form looking alike. */
+          <div className="overflow-hidden rounded-2xl border border-solid border-[#E5E7EB]">
+            <div className="border-b border-[#EBEBEB] bg-[#F9F9F9] px-4 py-3">
+              <SectionStep title="Add-ons / special giving" />
+              <p className="mt-1 text-[12px] leading-snug text-[#737373]">
+                Extra gifts, added on top of your donation. Each goes to its own fund.
+              </p>
+            </div>
+            <div className="px-4 py-3">
+              <AddOnsList
+                campaignAddOns={campaignAddOns}
+                sym={sym}
+                addOnEnabled={addOnEnabled}
+                setAddOnEnabled={setAddOnEnabled}
+                addOnInputs={addOnInputs}
+                updateAddOnInput={updateAddOnInput}
+              />
+            </div>
           </div>
         )}
 
