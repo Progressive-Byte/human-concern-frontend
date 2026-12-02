@@ -16,7 +16,14 @@ const PersonalInfoSection = ({
   personalField,
 }) => {
   const { data, update } = useDonation();
-  const [showOrganization, setShowOrganization] = useState(Boolean(String(data.organization ?? "").trim()));
+  /*
+    The tick-box controls whether the organization is part of the donation, not whether the name
+    the donor typed exists. Un-ticking used to wipe it, so a mis-click lost the name and re-ticking
+    showed an empty field. The value now stays in the draft and is only SENT when the box is on.
+  */
+  const [showOrganization, setShowOrganization] = useState(
+    Boolean(String(data.organization ?? "").trim()) || Boolean(data.onBehalfOf)
+  );
 
   // A profile or schedule prefill can supply an organization after mount.
   useEffect(() => {
@@ -25,7 +32,8 @@ const PersonalInfoSection = ({
 
   const handleOrganizationToggle = (next) => {
     setShowOrganization(next);
-    if (!next) update({ organization: "" });
+    // `onBehalfOf` is what the submit body reads, so the unticked value is never transmitted.
+    update({ onBehalfOf: next });
   };
 
   return (

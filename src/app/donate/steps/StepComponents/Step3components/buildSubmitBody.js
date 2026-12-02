@@ -162,7 +162,11 @@ export function buildSubmitBody({
     ...(firstTouch && { firstTouch }),
     ...(linkParams && { linkParams }),
     info: {
-      ...(data.organization && { organization: data.organization }),
+      /*
+        Only sent while the "giving on behalf of a company" box is ticked. The typed name stays in
+        the draft either way, so un-ticking and re-ticking does not lose it.
+      */
+      ...(data.onBehalfOf !== false && data.organization && { organization: data.organization }),
       firstName:    data.firstName    ?? "",
       lastName:     data.lastName     ?? "",
       email:        data.email        ?? "",
