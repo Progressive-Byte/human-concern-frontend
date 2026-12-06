@@ -1,4 +1,4 @@
-import { Country, State } from "country-state-city";
+import { Country } from "country-state-city";
 
 const ISO3_TO_ISO2 = {
   USA: "US", GBR: "GB", CAN: "CA", AUS: "AU", ARE: "AE",
@@ -6,6 +6,8 @@ const ISO3_TO_ISO2 = {
   FRA: "FR", SAU: "SA", QAT: "QA", KWT: "KW", TUR: "TR",
 };
 
+// Resolves any country spelling a form may hold (name, ISO2, ISO3) to its ISO2 code.
+// Country-level data is complete, so this keeps using the bundled list.
 export function resolveCountryIso(value) {
   if (!value) return null;
   const all = Country.getAllCountries();
@@ -15,17 +17,6 @@ export function resolveCountryIso(value) {
     all.find((c) => c.isoCode === upper)?.isoCode ||
     all.find((c) => c.isoCode === ISO3_TO_ISO2[upper])?.isoCode ||
     all.find((c) => c.name.toLowerCase() === value.toLowerCase())?.isoCode ||
-    null
-  );
-}
-
-export function resolveStateIso(stateName, countryIso) {
-  if (!stateName || !countryIso) return null;
-  const states = State.getStatesOfCountry(countryIso);
-  return (
-    states.find((s) => s.name === stateName)?.isoCode ||
-    states.find((s) => s.isoCode === stateName.toUpperCase())?.isoCode ||
-    states.find((s) => s.name.toLowerCase() === stateName.toLowerCase())?.isoCode ||
     null
   );
 }

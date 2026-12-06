@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Country, State, City } from "country-state-city";
+import { Country } from "country-state-city";
 import { useDonation } from "@/context/DonationContext";
 import { useAuth } from "@/context/AuthContext";
 import { useBranding } from "@/context/BrandingContext";
@@ -9,7 +9,8 @@ import Field from "@/components/ui/Field";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import GooglePlacesInput from "@/components/common/GooglePlacesInput";
 import { ChevronIcon } from "@/components/common/SvgIcon";
-import { resolveCountryIso, resolveStateIso } from "@/utils/isoHelpers";
+import { resolveCountryIso } from "@/utils/isoHelpers";
+import { loadCountryGeo, stateOptionsFrom, cityOptionsFrom, stateNameFromCode, stateCodeFromName } from "@/utils/geoData";
 import { countryUsesPostalCode, isValidPostalCode } from "@/utils/postalCode";
 import { getDetectedCountry } from "@/utils/detectedCountry";
 
@@ -36,6 +37,10 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
   const prefillAttempted = useRef(false);
   // The country detection filled in, so the profile can tell it apart from a donor's own pick.
   const detectedIsoRef = useRef("");
+
+  // Province and city lists for the picked country, fetched once per country.
+  const [geo, setGeo] = useState({ states: [], allCities: [] });
+  const [geoLoading, setGeoLoading] = useState(false);
 
   // Latest draft, so the async country lookup never writes over what the donor has typed.
   const dataRef = useRef(data);
@@ -127,34 +132,69 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.donorCountryCode, data.country, user]);
 
+  // Load the province/city list for the picked country, then restore a stored province.
   useEffect(() => {
-    if (data.province) {
-      if (countryCode && !stateCode) {
-        const iso = resolveStateIso(data.province, countryCode);
-        if (iso) setStateCode(iso);
-      }
-    } else {
-      setStateCode("");
+    if (!countryCode) {
+      setGeo({ states: [], allCities: [] });
+      return undefined;
     }
+    let alive = true;
+    setGeoLoading(true);
+
+    loadCountryGeo(countryCode)
+      .then((next) => {
+        if (!alive) return;
+        setGeo(next);
+        /*
+          A province the list knows is selected by its code. One it does not know (saved earlier,
+          or typed through address search) keeps its own name as the value, so the picker shows
+          the donor's real choice instead of a blank placeholder.
+        */
+        const storedProvince = String(dataRef.current?.province ?? "").trim();
+        setStateCode(stateCodeFromName(next, storedProvince) || storedProvince);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setGeo({ states: [], allCities: [] });
+      })
+      .finally(() => {
+        if (alive) setGeoLoading(false);
+      });
+
+    return () => { alive = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.province, countryCode]);
+  }, [countryCode]);
 
   const countryOptions = useMemo(
     () => Country.getAllCountries().map((c) => ({ value: c.isoCode, label: c.name })),
     []
   );
-  const stateOptions = useMemo(
-    () => countryCode
-      ? State.getStatesOfCountry(countryCode).map((s) => ({ value: s.isoCode, label: s.name }))
-      : [],
-    [countryCode]
-  );
-  const cityOptions = useMemo(
-    () => countryCode && stateCode
-      ? City.getCitiesOfState(countryCode, stateCode).map((c) => ({ value: c.name, label: c.name }))
-      : [],
-    [countryCode, stateCode]
-  );
+
+  /*
+    A province saved before this picker existed (or typed through address search) may not be in
+    the list. It is kept as an option, so the dropdown shows the donor's real value instead of
+    looking empty and silently changing their address.
+  */
+  const stateOptions = useMemo(() => {
+    const options = stateOptionsFrom(geo);
+    const stored = String(data.province ?? "").trim();
+    if (!stored || stateCodeFromName(geo, stored)) return options;
+    return [{ value: stored, label: stored }, ...options];
+  }, [geo, data.province]);
+
+  const cityOptions = useMemo(() => {
+    if (!stateCode) return [];
+    const options = cityOptionsFrom(geo, stateCode);
+    const stored = String(data.city ?? "").trim();
+    if (!stored || options.some((o) => o.value === stored)) return options;
+    return [{ value: stored, label: stored }, ...options];
+  }, [geo, stateCode, data.city]);
+
+  /*
+    Whether the country has a real province list. A province saved earlier is added to the
+    options so the picker can show it, but it must not make an empty country look pickable.
+  */
+  const hasStates = geo.states.length > 0;
 
   const addressField = (key) => ({
     value:    data[key] ?? "",
@@ -177,10 +217,10 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
     setError("");
   };
 
-  const handleStateChange = (isoCode) => {
-    const state = State.getStateByCodeAndCountry(isoCode, countryCode);
-    setStateCode(isoCode);
-    update({ province: state?.name ?? "", city: "" });
+  const handleStateChange = (code) => {
+    setStateCode(code);
+    // An unknown province carries its own name as the value, so it is stored as-is.
+    update({ province: stateNameFromCode(geo, code) || code, city: "" });
     setError("");
   };
 
@@ -306,31 +346,27 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
                   <label className="text-[13px] font-medium text-[#111827]">
                     Province or State<span className="text-[#EA3335] ml-0.5">*</span>
                   </label>
-                  {!stateCode && data.province?.trim() ? (
-                    <div className="relative">
-                      <input
-                        readOnly
-                        value={data.province}
-                        className="w-full border border-solid border-[#E5E7EB] rounded-xl px-4 py-2.5 sm:py-3 text-[13px] sm:text-[16px] text-[#383838] bg-[#F3F4F6] cursor-default focus:outline-none pr-16"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => { update({ province: "", city: "" }); setStateCode(""); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[#EA3335] hover:underline cursor-pointer"
-                      >
-                        Change
-                      </button>
-                    </div>
+                  {countryCode && !geoLoading && !hasStates ? (
+                    /* No province data for this country, so it is typed. A dropdown here would
+                       open an empty list and trap the donor. */
+                    <Field
+                      label=""
+                      required
+                      placeholder="Enter province or state"
+                      {...addressField("province")}
+                    />
                   ) : (
                     <CustomDropdown
                       variant="form"
                       options={stateOptions}
                       value={stateCode}
                       onChange={handleStateChange}
-                      placeholder={countryCode ? "Select state" : "Select country first"}
+                      placeholder={
+                        !countryCode ? "Select country first" : geoLoading ? "Loading…" : "Select state"
+                      }
                       label="States"
                       maxHeight="220px"
-                      disabled={!countryCode}
+                      disabled={!countryCode || geoLoading}
                     />
                   )}
                 </div>
@@ -339,31 +375,25 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
                   <label className="text-[13px] font-medium text-[#111827]">
                     City<span className="text-[#EA3335] ml-0.5">*</span>
                   </label>
-                  {!stateCode && data.city?.trim() ? (
-                    <div className="relative">
-                      <input
-                        readOnly
-                        value={data.city}
-                        className="w-full border border-solid border-[#E5E7EB] rounded-xl px-4 py-2.5 sm:py-3 text-[13px] sm:text-[16px] text-[#383838] bg-[#F3F4F6] cursor-default focus:outline-none pr-16"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => { update({ city: "" }); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[#EA3335] hover:underline cursor-pointer"
-                      >
-                        Change
-                      </button>
-                    </div>
+                  {countryCode && !geoLoading && !hasStates ? (
+                    <Field
+                      label=""
+                      required
+                      placeholder="Enter city"
+                      {...addressField("city")}
+                    />
                   ) : (
                     <CustomDropdown
                       variant="form"
                       options={cityOptions}
                       value={data.city ?? ""}
                       onChange={handleCityChange}
-                      placeholder={stateCode ? "Select city" : "Select state first"}
+                      placeholder={
+                        !stateCode ? "Select state first" : geoLoading ? "Loading…" : "Select city"
+                      }
                       label="Cities"
                       maxHeight="220px"
-                      disabled={!stateCode}
+                      disabled={!stateCode || geoLoading}
                     />
                   )}
                 </div>

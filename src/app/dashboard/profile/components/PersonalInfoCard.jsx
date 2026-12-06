@@ -1,12 +1,13 @@
-import { useMemo } from "react";
-import { Country, State, City } from "country-state-city";
+import { useEffect, useMemo, useState } from "react";
+import { Country } from "country-state-city";
 import { UserIcon, SaveIcon } from "@/components/common/SvgIcon";
 import UserSectionHeader from "@/components/ui/UserSectionHeader";
 import Field from "@/components/ui/Field";
 import PhoneField from "@/components/ui/PhoneField";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { SkeletonStack } from "@/components/ui/Skeleton";
-import { resolveCountryIso, resolveStateIso } from "@/utils/isoHelpers";
+import { resolveCountryIso } from "@/utils/isoHelpers";
+import { loadCountryGeo, stateOptionsFrom, cityOptionsFrom, stateNameFromCode, stateCodeFromName } from "@/utils/geoData";
 
 const LABEL_CLASS = "text-[13px] font-medium text-[#111827] mb-1.5 block";
 
@@ -14,26 +15,52 @@ export function PersonalInfoCard({ loading, savingProfile, form, setField, setAd
   const savedCountry = form.address?.country || "";
   const savedState   = form.address?.state || "";
 
-  // Country/State/City use the same pickers as the donation form, so the saved values are
-  // canonical names the donate step can resolve back into the right selections.
-  // The picker codes are derived from the saved names — no local state to keep in sync.
+  // Country/State/City use the same pickers and the same data as the donation form, so a saved
+  // value resolves back to the right selection.
   const countryCode = useMemo(() => resolveCountryIso(savedCountry) || "", [savedCountry]);
-  const stateCode = useMemo(() => resolveStateIso(savedState, countryCode) || "", [savedState, countryCode]);
+
+  // Province and city lists for the picked country. Same per-country files as the donate step.
+  const [geo, setGeo] = useState({ states: [], allCities: [] });
+  const [geoLoading, setGeoLoading] = useState(false);
+
+  useEffect(() => {
+    if (!countryCode) {
+      setGeo({ states: [], allCities: [] });
+      return undefined;
+    }
+    let alive = true;
+    setGeoLoading(true);
+    loadCountryGeo(countryCode)
+      .then((next) => { if (alive) setGeo(next); })
+      .catch(() => { if (alive) setGeo({ states: [], allCities: [] }); })
+      .finally(() => { if (alive) setGeoLoading(false); });
+    return () => { alive = false; };
+  }, [countryCode]);
+
+  const stateCode = useMemo(
+    () => stateCodeFromName(geo, savedState),
+    [geo, savedState]
+  );
 
   const countryOptions = useMemo(
     () => Country.getAllCountries().map((c) => ({ value: c.isoCode, label: c.name })),
     []
   );
-  const stateOptions = useMemo(
-    () => (countryCode ? State.getStatesOfCountry(countryCode).map((s) => ({ value: s.isoCode, label: s.name })) : []),
-    [countryCode]
-  );
-  const cityOptions = useMemo(
-    () => (countryCode && stateCode
-      ? City.getCitiesOfState(countryCode, stateCode).map((c) => ({ value: c.name, label: c.name }))
-      : []),
-    [countryCode, stateCode]
-  );
+
+  // A saved province the list does not know stays selectable, so saving does not drop it.
+  const stateOptions = useMemo(() => {
+    const options = stateOptionsFrom(geo);
+    if (!savedState.trim() || stateCodeFromName(geo, savedState)) return options;
+    return [{ value: savedState, label: savedState }, ...options];
+  }, [geo, savedState]);
+
+  const cityOptions = useMemo(() => {
+    if (!stateCode) return [];
+    const options = cityOptionsFrom(geo, stateCode);
+    const savedCity = String(form.address?.city || "").trim();
+    if (!savedCity || options.some((o) => o.value === savedCity)) return options;
+    return [{ value: savedCity, label: savedCity }, ...options];
+  }, [geo, stateCode, form.address?.city]);
 
   const handleCountryChange = (isoCode) => {
     const country = Country.getCountryByCode(isoCode);
@@ -42,16 +69,16 @@ export function PersonalInfoCard({ loading, savingProfile, form, setField, setAd
     setAddressValue("city", "");
   };
 
-  const handleStateChange = (isoCode) => {
-    const state = State.getStateByCodeAndCountry(isoCode, countryCode);
-    setAddressValue("state", state?.name || "");
+  const handleStateChange = (code) => {
+    setAddressValue("state", stateNameFromCode(geo, code));
     setAddressValue("city", "");
   };
 
   const handleCityChange = (cityName) => setAddressValue("city", cityName);
 
-  const stateIsPicklist = Boolean(countryCode) && stateOptions.length > 0;
-  const cityIsPicklist  = Boolean(stateCode) && cityOptions.length > 0;
+  const hasStates = stateOptions.length > 0;
+  const stateIsPicklist = Boolean(countryCode) && hasStates && !geoLoading;
+  const cityIsPicklist  = Boolean(stateCode) && cityOptions.length > 0 && !geoLoading;
 
   return (
     <section className="bg-white rounded-2xl border border-solid border-[#E5E7EB] p-5 md:p-6">
