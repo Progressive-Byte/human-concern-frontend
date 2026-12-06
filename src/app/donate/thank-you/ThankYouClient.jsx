@@ -18,7 +18,7 @@ import ReceiptModal from "./components/ReceiptModal";
 import FinalizeScreen from "./components/FinalizeScreen";
 
 const CURRENCY_SYMBOLS = { USD: "$", GBP: "£", EUR: "€", CAD: "CA$" };
-const FREQUENCY_LABELS = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+const FREQUENCY_LABELS = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 
 /*
   What the receipt request needs. Kept under its own key because the wizard session is wiped as
@@ -104,7 +104,19 @@ const ThankYouClient = () => {
   */
   const donationAmount = Number(data.grandTotal) > 0 ? data.grandTotal : data.amountTier;
   const isRecurring = data.paymentType === "recurring";
-  const frequency = FREQUENCY_LABELS[data.frequency?.toLowerCase()] ?? data.frequency ?? "";
+  /*
+    Shown only until the receipt loads. The wizard stores the cadence word, and "custom" means
+    "every N days", so it is turned into the same wording the receipt uses.
+  */
+  const wizardFrequency = (() => {
+    const word = String(data.frequency ?? "").toLowerCase();
+    if (!word) return "";
+    if (word === "custom") {
+      const days = Math.max(1, Number(data.scheduleConfig?.customInterval) || 1);
+      return `Every ${days} days`;
+    }
+    return FREQUENCY_LABELS[word] ?? word;
+  })();
   const numberOfDays = data.numberOfDays ?? 0;
   const campaignTitle = data.campaignTitle ?? "";
   const donorEmail = data.email ?? data.donorEmail ?? "";
@@ -122,7 +134,14 @@ const ThankYouClient = () => {
   const summarySym = CURRENCY_SYMBOLS[summaryCurrency] || "$";
   const summaryCampaign = String(receipt?.campaignName || "").trim() || campaignTitle;
   const summaryIsRecurring = receipt ? Boolean(receipt.isRecurring) : isRecurring;
-  const summaryFrequency = String(receipt?.recurring?.frequency || "").trim() || frequency;
+  const summaryFrequency = String(receipt?.recurring?.frequency || "").trim() || wizardFrequency;
+  /*
+    An open-ended plan never ends, so it has no duration. Its stored schedule is only a
+    scheduling window (~12 months of dates), so a day count taken from it would be a made-up
+    number. Once the receipt loads, its flag decides; before that, the same fact is read from
+    the donor's own choice in the wizard.
+  */
+  const summaryIsOpenEnded = receipt ? Boolean(receipt?.recurring?.openEnded) : Boolean(data.openEnded);
 
   const finalizeRef = useRef(false);
 
@@ -534,7 +553,7 @@ const ThankYouClient = () => {
                             </span>
                           </div>
                         )}
-                        {summaryIsRecurring && numberOfDays > 0 && (
+                        {summaryIsRecurring && numberOfDays > 0 && !summaryIsOpenEnded && (
                           <div className="flex items-start justify-between gap-3">
                             <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">Duration</span>
                             <span className="text-[13px] font-semibold text-[#383838] text-right shrink-0 whitespace-nowrap">

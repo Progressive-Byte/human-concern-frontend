@@ -17,6 +17,7 @@ const DonationCard = ({
   isRecurring,
   frequency,
   numberOfDays,
+  isOpenEnded = false,
   copied,
   onShare,
   onDashboard,
@@ -93,7 +94,8 @@ const DonationCard = ({
           </div>
         )}
 
-        {isRecurring && numberOfDays > 0 && (
+        {/* An open-ended plan never ends, so it has no duration to show. */}
+        {isRecurring && numberOfDays > 0 && !isOpenEnded && (
           <div className="flex items-start justify-between gap-3">
             <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">Duration</span>
             <span
