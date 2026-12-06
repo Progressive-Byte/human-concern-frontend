@@ -234,11 +234,36 @@ export function useGiftAmountSchedule({
       fixed[d] = toCents(hasOverride ? raw : defaultPerDate);
     });
 
-    // Divide mode: the donor typed the TOTAL, so that is the commitment. Repeat mode: the typed
-    // per-date amount is the commitment, so the total is per-date x dates.
-    const committed = splitMode === "divide"
-      ? toCents(effectiveAmount)
-      : toCents(defaultPerDate) * (future.length || 1);
+    /*
+      Divide mode: the donor typed the TOTAL, so that is the commitment and an edited row only
+      moves money between rows.
+
+      Repeat mode: the typed amount is what each date is charged. An edited row is its own value
+      and changes nothing else, so the commitment is the edited rows plus the normal amount for
+      every row the donor did not touch. Before this, editing one row shrank every other row to
+      keep the old total, and a big edit pushed the rest to zero.
+    */
+    const isEdited = (date) => {
+      const raw = overrides[date];
+      return raw !== undefined && raw !== null && String(raw).trim() !== "" && Number.isFinite(Number(raw));
+    };
+
+    let committed;
+    if (splitMode === "divide") {
+      committed = toCents(effectiveAmount);
+    } else {
+      /*
+        `resolveScheduleAmounts` subtracts the edited rows from this number before sharing it out,
+        so it has to be the WHOLE total, edited rows included. Handing it only the untouched part
+        made the untouched rows inherit the edited row's difference.
+      */
+      const editedCents = future.reduce(
+        (sum, d) => (isEdited(d) ? sum + toCents(overrides[d]) : sum),
+        0,
+      );
+      const untouchedCount = future.filter((d) => !isEdited(d)).length;
+      committed = editedCents + toCents(defaultPerDate) * untouchedCount;
+    }
 
     return { splitDates: future, fixedAmounts: fixed, committedCents: committed };
   }, [scheduleDates, scheduleState.scheduleConfig?.dateAmounts, minDateKey, defaultPerDate, splitMode, effectiveAmount]);
@@ -331,21 +356,33 @@ export function useGiftAmountSchedule({
     update({ paymentType: value });
   };
 
+  /*
+    The same divisor the real maths uses: divide splits over the non-make-up dates only, so the
+    example must not say "÷ all dates" while the rows actually divide by the future ones.
+  */
+  const splitExampleCount = divideDenominator;
+
   const splitModes = [
     ...(allowRecurringSplit
       ? [{
           value:   "divide",
           title:   "Divide total across dates",
-          example: occurrences > 1
-            ? `${sym}${Number(effectiveAmount.toFixed(2))} ÷ ${occurrences} = ${sym}${(effectiveAmount / Math.max(1, occurrences)).toFixed(2)}/date`
+          example: splitExampleCount > 1
+            ? `${sym}${Number(effectiveAmount.toFixed(2))} ÷ ${splitExampleCount} = ${sym}${(effectiveAmount / Math.max(1, splitExampleCount)).toFixed(2)}/date`
             : "Select dates to see per-date amount",
         }]
       : []),
     {
       value:   "repeat",
       title:   "Pay this amount each date",
+      /*
+        Once a row is edited the total is no longer amount × count, so the real schedule total
+        is shown when it is known. That keeps this line and the table footer saying the same.
+      */
       example: occurrences > 1
-        ? `${sym}${Number(effectiveAmount.toFixed(2))} × ${occurrences} = ${sym}${Number(((perDateTotal ?? effectiveAmount * occurrences)).toFixed(2)).toLocaleString()} total`
+        ? `${sym}${Number(effectiveAmount.toFixed(2))} × ${occurrences} = ${sym}${Number(
+            perDateTotal ?? effectiveAmount * occurrences,
+          ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} total`
         : `${sym}${Number(effectiveAmount.toFixed(2))} per scheduled date`,
     },
   ];

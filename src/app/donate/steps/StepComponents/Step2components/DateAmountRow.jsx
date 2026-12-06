@@ -21,7 +21,7 @@ const DateAmountRow = ({ d, override, effectiveAmount, sym, onChange, disabled =
         <div className="flex-1 flex items-center px-3 py-2 text-[11px] text-[#AEAEAE] bg-[#F5F5F5] border border-[#E5E5E5] rounded-xl">
           Past date
         </div>
-        <span className="text-[12px] font-semibold w-14 text-right shrink-0 tabular-nums text-[#AEAEAE]">—</span>
+        <span className="text-[12px] font-semibold shrink-0 whitespace-nowrap text-right tabular-nums text-[#AEAEAE]">—</span>
       </div>
     );
   }
@@ -44,32 +44,37 @@ const DateAmountRow = ({ d, override, effectiveAmount, sym, onChange, disabled =
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
         <span className="text-[11px] text-[#737373] w-[88px] shrink-0 font-medium tabular-nums">{d}</span>
-        <div className="relative flex-1">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#737373] text-[13px] font-medium select-none">
-            {sym}
-          </span>
-          <input
-            type="number"
-            value={override}
-            placeholder={String(fallbackAmount)}
-            min={0}
-            onChange={(e) => onChange(d, e.target.value)}
-            className={`w-full pl-7 pr-3 py-2 text-[13px] sm:text-[16px] border rounded-xl outline-none transition-colors bg-white ${
-              isOverridden
-                ? "border-[#EA3335] text-[#383838]"
-                : "border-[#E5E5E5] text-[#383838] focus:border-[#EA3335]"
-            }`}
-          />
+        {/*
+          The currency sits in the row, not pinned over the input with fixed padding. A wider
+          symbol such as CA$ used to overlap the value, and the first digit looked missing.
+        */}
+        <div className="flex-1">
+          <div className={`flex items-center rounded-xl border bg-white transition-colors ${
+            isOverridden ? "border-[#EA3335]" : "border-[#E5E5E5] focus-within:border-[#EA3335]"
+          }`}>
+            <span className="shrink-0 pl-3 pr-1 text-[13px] font-medium text-[#737373] select-none">
+              {sym}
+            </span>
+            <input
+              type="number"
+              value={override}
+              placeholder={String(fallbackAmount)}
+              min={0}
+              onChange={(e) => onChange(d, e.target.value)}
+              className="min-w-0 flex-1 bg-transparent py-2 pr-3 pl-0 text-[13px] sm:text-[16px] text-[#383838] outline-none"
+            />
+          </div>
         </div>
-        <span className={`text-[12px] font-semibold w-14 text-right shrink-0 tabular-nums ${
+        <span className={`text-[12px] font-semibold shrink-0 whitespace-nowrap text-right tabular-nums ${
           isOverridden ? "text-[#EA3335]" : "text-[#383838]"
         }`}>
           {sym}{displayAmount.toLocaleString()}
         </span>
       </div>
 
+      {/* Aligned with the date column, so the split never depends on the amount's width. */}
       {showCauseSplit && (
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-[96px] pr-14">
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-[96px]">
           {causeBreakdown.map(({ causeId, amount }) => (
             <span key={causeId} className="text-[10px] text-[#8C8C8C] tabular-nums">
               {causeLabelById?.[causeId] ?? causeId}: <span className="font-medium text-[#737373]">{sym}{amount.toFixed(2)}</span>

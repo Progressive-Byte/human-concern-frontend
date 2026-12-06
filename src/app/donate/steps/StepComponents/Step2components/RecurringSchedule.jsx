@@ -7,6 +7,7 @@ import { earliestAllowedDateStr } from "@/utils/scheduleDateLimits";
 import SpecificDatesSection from "./SpecificDatesSection";
 import DateRangeSection from "./DateRangeSection";
 import PerDateAmountTable from "./PerDateAmountTable";
+import ScheduleSummaryCard from "./ScheduleSummaryCard";
 import CustomDropdown from "@/components/common/CustomDropdown";
 
 const weekdayOf = (dateStr) => {
@@ -230,6 +231,15 @@ const RecurringSchedule = ({
   const nothingPicked = !activePreset;
   const showFullControls = !nothingPicked && (isCustom || isTemplateActive || !hasPresets);
   const openEndedLocked = activeIsOpenEnded && !showFullControls;
+  /*
+    An open-ended plan never ends, so it has no total. The 365-date list is only ever built
+    for a locked open-ended preset, and it shows a made-up total, so we swap it for a short
+    summary of the per-payment amount.
+
+    A "Custom" plan and a hand-picked date list keep the table, because the donor edits each
+    row there.
+  */
+  const showOpenEndedSummary = openEndedLocked;
   // Only snap monthly/yearly onto whole periods while the donor is editing the range. A
   // fixed admin preset keeps its exact anchor day (e.g. a monthly preset on the 15th).
   const anchorPeriods = showFullControls;
@@ -624,14 +634,10 @@ const RecurringSchedule = ({
         </label>
       )}
 
-      {!showFullControls && activeIsOpenEnded ? (
-        <div className="rounded-xl border border-[#E5E5E5] bg-white px-4 py-2.5 text-[12px] text-[#383838]">
-          <span className="font-medium">Ongoing</span> — this plan continues until you cancel it.
-        </div>
-      ) : null}
+      {/* The ongoing note lives inside the summary card, so it is not drawn twice. */}
 
-      {/* Summary banner — only for fixed presets (not template, not custom) */}
-      {!showFullControls && (scheduledDateCount > 0 || (!makeUpMissedDates && pastPresetCount > 0)) && (
+      {/* Summary banner — only for fixed presets (not template, not custom, not open-ended) */}
+      {!showFullControls && !showOpenEndedSummary && (scheduledDateCount > 0 || (!makeUpMissedDates && pastPresetCount > 0)) && (
         <div className="flex items-center justify-between bg-[#FFF5F5] border border-[#FFCCCC] rounded-xl px-4 py-2.5">
           <span className="text-[12px] text-[#EA3335] font-medium flex items-center gap-1.5">
             {scheduledDateCount} date{scheduledDateCount !== 1 ? "s" : ""} selected from preset
@@ -700,8 +706,32 @@ const RecurringSchedule = ({
         </div>
       )}
 
-      {/* Per-date amount table — shown for all active states that have dates */}
-      {activeDates.length > 0 && (
+      {/*
+        An open-ended plan has no end and no total, so we show the per-payment figure instead
+        of a 364-row list with a made-up total. Everything else keeps the per-date table,
+        because the donor edits those rows.
+      */}
+      {showOpenEndedSummary ? (
+        <ScheduleSummaryCard
+          sym={sym}
+          effectiveAmount={effectiveAmount}
+          /*
+            An interval of more than one day means "every N days", whatever the stored
+            frequency name says, so it is passed as "custom" and the card says the real gap.
+          */
+          frequency={
+            activeIsOpenEnded
+              ? (presetCadence(activeApiPreset).intervalValue > 1
+                  ? "custom"
+                  : presetCadence(activeApiPreset).frequency)
+              : rangeFreq
+          }
+          interval={activeIsOpenEnded ? presetCadence(activeApiPreset).intervalValue : customInterval}
+          firstDate={activeDates[0] ?? ""}
+          causeSplit={causeSplit}
+          causeLabelById={causeLabelById}
+        />
+      ) : activeDates.length > 0 ? (
         <PerDateAmountTable
           activeDates={activeDates}
           dateAmounts={dateAmounts}
@@ -714,7 +744,7 @@ const RecurringSchedule = ({
           causeSplit={causeSplit}
           causeLabelById={causeLabelById}
         />
-      )}
+      ) : null}
 
     </div>
   );

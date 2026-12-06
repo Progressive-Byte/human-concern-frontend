@@ -39,16 +39,23 @@ const PerDateAmountTable = ({ activeDates, dateAmounts, effectiveAmount, sym, on
     return isNaN(amt) ? effectiveAmount : amt;
   };
 
+  /*
+    Every row here is charged, including a past (make-up) date, so the total adds them all up.
+    The count beside it must therefore count the same rows, or the footer contradicts itself.
+  */
   const total = activeDates.reduce((sum, d) => sum + amountFor(d), 0);
 
   return (
     <div className="flex flex-col gap-2 border border-[#EBEBEB] rounded-xl overflow-hidden bg-[#FAFAFA]">
 
-      <div className="flex items-center justify-between px-3 pt-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-3">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-[13px] font-medium text-[#383838]">Amount Per Date</p>
+          {/*
+            The same count the footer uses, so the badge and the total always agree.
+          */}
           <span className="text-[11px] text-[#737373] bg-[#F0F0F0] rounded-full px-2 py-0.5 tabular-nums">
-            {futureDates.length} date{futureDates.length !== 1 ? "s" : ""}
+            {activeDates.length} date{activeDates.length !== 1 ? "s" : ""}
           </span>
           {pastDates.length > 0 && (
             <span className="text-[11px] text-[#AEAEAE] bg-[#F5F5F5] rounded-full px-2 py-0.5 tabular-nums">
@@ -56,7 +63,9 @@ const PerDateAmountTable = ({ activeDates, dateAmounts, effectiveAmount, sym, on
             </span>
           )}
         </div>
-        <p className="text-[11px] text-[#737373]">Default: {sym}{effectiveAmount}</p>
+        <p className="text-[11px] shrink-0 whitespace-nowrap text-[#737373]">
+          Default: {sym}{effectiveAmount}
+        </p>
       </div>
 
       <div
@@ -104,11 +113,15 @@ const PerDateAmountTable = ({ activeDates, dateAmounts, effectiveAmount, sym, on
       </div>
 
       <div className="flex items-center justify-between px-3 py-2.5 border-t border-[#E5E5E5] bg-white">
+        {/*
+          Counted over activeDates, not futureDates: the total above includes a past (make-up)
+          date too, so counting only the future ones made the number beside the sum wrong.
+        */}
         <span className="text-[12px] font-semibold text-[#383838]">
-          Total ({futureDates.length} payment{futureDates.length !== 1 ? "s" : ""})
+          Total ({activeDates.length} payment{activeDates.length !== 1 ? "s" : ""})
         </span>
         <span className="text-[14px] font-bold text-[#EA3335] tabular-nums">
-          {sym}{total.toLocaleString()}
+          {sym}{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       </div>
 
