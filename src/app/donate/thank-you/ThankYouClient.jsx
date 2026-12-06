@@ -8,17 +8,44 @@ import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/services/api";
 import { getReceiptDetail, getDonationStatus } from "@/services/donationService";
 import { apiBase } from "@/utils/constants";
-import { CircleCheckIcon, ShareCampaignIcon, DashboardTabIcon, BrowserIcon } from "@/components/common/SvgIcon";
-import PaymentReceiptCard from "@/components/thank-you/PaymentReceiptCard";
+import { CircleCheckIcon, ShareCampaignIcon, DashboardTabIcon, ReceiptIcon } from "@/components/common/SvgIcon";
 import SmartRetryInfoBanner from "@/components/thank-you/SmartRetryInfoBanner";
 import FailoverBanner from "@/components/thank-you/FailoverBanner";
 import PendingRetryScheduleCard from "@/components/thank-you/PendingRetryScheduleCard";
 import FailedPaymentCard from "@/components/thank-you/FailedPaymentCard";
 import CampaignsSection from "./components/CampaignsSection";
+import ReceiptModal from "./components/ReceiptModal";
 import FinalizeScreen from "./components/FinalizeScreen";
 
 const CURRENCY_SYMBOLS = { USD: "$", GBP: "£", EUR: "€", CAD: "CA$" };
 const FREQUENCY_LABELS = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+
+/*
+  What the receipt request needs. Kept under its own key because the wizard session is wiped as
+  soon as the donation is done — without this, a reload could not reload the receipt, and the
+  summary had nothing to show.
+*/
+const RECEIPT_TARGET_KEY = "hc_receipt_target";
+
+function readReceiptTarget() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(RECEIPT_TARGET_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const donationId = String(parsed?.donationId || "").trim();
+    if (!donationId) return null;
+    return { donationId, email: String(parsed?.email || "").trim() };
+  } catch {
+    return null;
+  }
+}
+
+function saveReceiptTarget(target) {
+  try {
+    sessionStorage.setItem(RECEIPT_TARGET_KEY, JSON.stringify(target));
+  } catch {}
+}
 
 const DISPATCH_STATES = {
   SUCCESS: "SUCCESS",
@@ -61,17 +88,41 @@ const ThankYouClient = () => {
   const [receipt, setReceipt] = useState(null);
   const [receiptError, setReceiptError] = useState("");
   const [receiptAttempt, setReceiptAttempt] = useState(0);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const receiptTargetRef = useRef(null);
 
-  const sym = CURRENCY_SYMBOLS[data.currency] || "$";
-  const donationAmount = data.grandTotal ?? data.amountTier;
+  /* Read once, after mount, so a reload can still show and download the receipt. */
+  const [storedReceiptTarget, setStoredReceiptTarget] = useState(null);
+  useEffect(() => {
+    setStoredReceiptTarget(readReceiptTarget());
+  }, []);
+
+  /*
+    A stored 0 is not an amount. `??` kept it, so the summary showed "—" even when amountTier
+    held the real value.
+  */
+  const donationAmount = Number(data.grandTotal) > 0 ? data.grandTotal : data.amountTier;
   const isRecurring = data.paymentType === "recurring";
   const frequency = FREQUENCY_LABELS[data.frequency?.toLowerCase()] ?? data.frequency ?? "";
   const numberOfDays = data.numberOfDays ?? 0;
   const campaignTitle = data.campaignTitle ?? "";
   const donorEmail = data.email ?? data.donorEmail ?? "";
   const donationId = data.donationId ?? data.finalizedDonationId ?? "";
+
+  /*
+    The wizard's copy in sessionStorage is cleared once the donation is done, so a reload left
+    this summary with no campaign name and a zero total. The receipt from the server always has
+    both, so the receipt wins and the wizard value only covers the moment before it loads.
+  */
+  const receiptAmount = Number(receipt?.amountChargedToday);
+  const summaryAmount =
+    Number.isFinite(receiptAmount) && receiptAmount > 0 ? receiptAmount : Number(donationAmount) || 0;
+  const summaryCurrency = receipt?.currency || data.currency;
+  const summarySym = CURRENCY_SYMBOLS[summaryCurrency] || "$";
+  const summaryCampaign = String(receipt?.campaignName || "").trim() || campaignTitle;
+  const summaryIsRecurring = receipt ? Boolean(receipt.isRecurring) : isRecurring;
+  const summaryFrequency = String(receipt?.recurring?.frequency || "").trim() || frequency;
 
   const finalizeRef = useRef(false);
 
@@ -302,8 +353,16 @@ const ThankYouClient = () => {
           challengeData.donationId ??
           ""
       ).trim();
-      if (!id) return;
-      receiptTargetRef.current = { donationId: id, email: String(donorEmail || "").trim() };
+
+      if (id) {
+        receiptTargetRef.current = { donationId: id, email: String(donorEmail || "").trim() };
+      } else {
+        /* A reload loses the wizard session, so fall back to what was saved last time. */
+        receiptTargetRef.current = readReceiptTarget();
+      }
+      if (!receiptTargetRef.current) return;
+      saveReceiptTarget(receiptTargetRef.current);
+      setStoredReceiptTarget(receiptTargetRef.current);
     }
 
     const target = receiptTargetRef.current;
@@ -377,7 +436,12 @@ const ThankYouClient = () => {
     );
   }
 
-  const effectiveDonationId = challengeData.donationId || donationId;
+  /*
+    The wizard id first, then the id saved with the receipt. Without the fallback a reload left
+    the download button disabled, because the wizard session is already gone.
+  */
+  const effectiveDonationId = challengeData.donationId || donationId || storedReceiptTarget?.donationId || "";
+  const effectiveDonorEmail = donorEmail || storedReceiptTarget?.email || "";
 
   return (
     <main className="min-h-screen bg-[#F6F6F6] pb-20">
@@ -437,10 +501,10 @@ const ThankYouClient = () => {
                     </h1>
                     <p className="text-[13px] sm:text-[14px] text-[#737373] mt-2 mb-5">
                       Your donation of{" "}
-                      {donationAmount ? (
+                      {summaryAmount ? (
                         <span className="font-bold text-[#383838]">
-                          {sym}
-                          {Number(donationAmount).toFixed(2)}
+                          {summarySym}
+                          {summaryAmount.toFixed(2)}
                         </span>
                       ) : (
                         "your generous amount"
@@ -457,20 +521,20 @@ const ThankYouClient = () => {
                           <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">Campaign</span>
                           <span
                             className="text-[13px] font-semibold text-[#383838] text-right min-w-0 truncate"
-                            title={campaignTitle || "—"}
+                            title={summaryCampaign || "—"}
                           >
-                            {campaignTitle || "—"}
+                            {summaryCampaign || "—"}
                           </span>
                         </div>
-                        {isRecurring && frequency && (
+                        {summaryIsRecurring && summaryFrequency && (
                           <div className="flex items-start justify-between gap-3">
                             <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">Frequency</span>
                             <span className="text-[13px] font-semibold text-[#383838] text-right shrink-0">
-                              {frequency}
+                              {summaryFrequency}
                             </span>
                           </div>
                         )}
-                        {isRecurring && numberOfDays > 0 && (
+                        {summaryIsRecurring && numberOfDays > 0 && (
                           <div className="flex items-start justify-between gap-3">
                             <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">Duration</span>
                             <span className="text-[13px] font-semibold text-[#383838] text-right shrink-0 whitespace-nowrap">
@@ -479,10 +543,11 @@ const ThankYouClient = () => {
                           </div>
                         )}
                         <div className="flex items-start justify-between gap-3 pt-2 border-t border-[#E5E5E5] mt-1">
-                          <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">Total</span>
+                          <span className="text-[12px] text-[#737373] shrink-0 pt-0.5">
+                            {summaryIsRecurring ? "Charged today" : "Total"}
+                          </span>
                           <span className="text-[14px] font-bold text-[#055A46] text-right shrink-0 whitespace-nowrap">
-                            {sym}
-                            {donationAmount ? Number(donationAmount).toFixed(2) : "—"}
+                            {summaryAmount ? `${summarySym}${summaryAmount.toFixed(2)}` : "—"}
                           </span>
                         </div>
                       </div>
@@ -497,11 +562,11 @@ const ThankYouClient = () => {
                         View Dashboard
                       </button>
                       <button
-                        onClick={() => router.push("/campaigns")}
+                        onClick={() => setReceiptOpen(true)}
                         className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#EA3335] hover:bg-red-700 text-white text-[14px] font-semibold transition-colors active:scale-95 cursor-pointer"
                       >
-                        {BrowserIcon}
-                        Browse Campaigns
+                        {ReceiptIcon}
+                        View Receipt
                       </button>
                       <button
                         onClick={handleShare}
@@ -577,17 +642,20 @@ const ThankYouClient = () => {
           <div className="max-w-[820px] mx-auto flex flex-col gap-5">
             {failoverOccurred && <FailoverBanner providerFallbackPath={failoverPath} />}
             {smartRetryActive && <SmartRetryInfoBanner />}
-
-            <PaymentReceiptCard
-              receipt={receipt}
-              error={receiptError}
-              onRetry={() => setReceiptAttempt((n) => n + 1)}
-              donationId={effectiveDonationId}
-              email={donorEmail}
-            />
-
           </div>
         </div>
+      )}
+
+      {dispatchState === DISPATCH_STATES.SUCCESS && (
+        <ReceiptModal
+          open={receiptOpen}
+          onClose={() => setReceiptOpen(false)}
+          receipt={receipt}
+          error={receiptError}
+          onRetry={() => setReceiptAttempt((n) => n + 1)}
+          donationId={effectiveDonationId}
+          email={effectiveDonorEmail}
+        />
       )}
 
       <div className="mt-16">
