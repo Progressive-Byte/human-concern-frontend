@@ -316,16 +316,20 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
   const [collapsed, setCollapsed] = useState(false);
   const navRef = useRef(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  // Explicit open/closed choice per parent. `null`/absent means "follow the current page".
+  const [openSections, setOpenSections] = useState({});
 
   /*
-    Exact match for a parent that has sub-items, so opening a child page does not light up the
-    parent too — a prefix match would highlight both Forms and Thank-you Appeals at once.
+    Prefix match, so a nested page (/admin/campaigns/123) keeps its menu item selected.
+    A parent with sub-items ignores its own children's pages: otherwise Forms and Thank-you
+    Appeals would both look selected.
   */
-  const isActive = (href, hasChildren = false) => {
+  const isActive = (href, item) => {
     if (!href) return false;
     if (href === "/admin") return pathname === href;
-    if (hasChildren) return pathname === href;
-    return pathname?.startsWith(href);
+    if (!pathname?.startsWith(href)) return false;
+    const kids = Array.isArray(item?.children) ? item.children : [];
+    return !kids.some((child) => child.href && pathname.startsWith(child.href));
   };
 
   const hasPermission = (required) => adminHasPermission(admin, required);
@@ -336,6 +340,26 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
       ? { ...item, children: item.children.filter((c) => hasPermission(c.permission)) }
       : item))
     .filter((item) => hasPermission(item.permission) && (!item.children || item.children.length > 0));
+
+  /*
+    A group opens by itself while you are inside it, so a page is never hidden behind a closed
+    parent. A click overrides that until the next page change, which clears the overrides.
+  */
+  const isSectionOpen = (item) => {
+    if (openSections[item.href] !== undefined) return openSections[item.href];
+    if (!item.children) return false;
+    return Boolean(pathname?.startsWith(`${item.href}/`));
+  };
+
+  const toggleSection = (item) => {
+    const next = !isSectionOpen(item);
+    setOpenSections((prev) => ({ ...prev, [item.href]: next }));
+  };
+
+  // Moving to another page restores the automatic "open the group I am in" behaviour.
+  useEffect(() => {
+    setOpenSections({});
+  }, [pathname]);
 
   useEffect(() => {
     const el = navRef.current;
@@ -413,7 +437,7 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
         >
           {visibleNavItems.map((item) => {
           const hasChildren = Array.isArray(item.children) && item.children.length > 0;
-          const active = isActive(item.href, hasChildren);
+          const active = isActive(item.href, item);
           const base = `flex cursor-pointer items-center rounded-2xl py-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
             collapsed ? "justify-center px-3" : "gap-3 px-3"
           }`;
@@ -433,35 +457,60 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
 
           return (
             <div key={item.href}>
-              <Link
-                href={item.href}
-                onClick={() => onNavigate?.()}
-                title={collapsed ? item.label : undefined}
-                aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                className={`${base} ${
-                  active ? "bg-white/10 text-white ring-1 ring-inset ring-white/15" : "text-white/70 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <NavIcon name={item.icon} className={active ? "text-white" : "text-white/60"} />
-                {!collapsed ? <span>{item.label}</span> : null}
-              </Link>
+              {/* The wrapper carries the selected background so the chevron sits inside it. */}
+              <div className={`flex items-center rounded-2xl ${active ? "bg-white/10 ring-1 ring-inset ring-white/15" : ""}`}>
+                <Link
+                  href={item.href}
+                  onClick={() => onNavigate?.()}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={item.label}
+                  aria-current={active ? "page" : undefined}
+                  className={`${base} min-w-0 flex-1 ${
+                    active ? "text-white" : "text-white/70 hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <NavIcon name={item.icon} className={active ? "text-white" : "text-white/60"} />
+                  {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                </Link>
 
-              {/* Sub-items: indented under their parent, with a rail line so the nesting reads. */}
-              {hasChildren && !collapsed ? (
-                <div className="mt-1 ml-[26px] border-l border-solid border-white/10 pl-3">
+                {/* Chevron only, so the group is recognisably collapsible at a glance. */}
+                {hasChildren && !collapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(item)}
+                    aria-expanded={isSectionOpen(item)}
+                    aria-label={`${isSectionOpen(item) ? "Collapse" : "Expand"} ${item.label}`}
+                    className="mr-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/45 transition-colors hover:bg-white/5 hover:text-white"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none">
+                      <path
+                        d="M6 9l6 6 6-6"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={`origin-center transition-transform duration-200 ${isSectionOpen(item) ? "rotate-180" : ""}`}
+                      />
+                    </svg>
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Sub-items: a quiet indented list, no rail — the chevron already shows the nesting. */}
+              {hasChildren && !collapsed && isSectionOpen(item) ? (
+                <div className="mt-0.5 ml-4 space-y-0.5">
                   {item.children.map((child) => {
-                    const childActive = isActive(child.href);
+                    const childActive = isActive(child.href, child);
                     return (
                       <Link
                         key={child.href}
                         href={child.href}
                         onClick={() => onNavigate?.()}
                         aria-current={childActive ? "page" : undefined}
-                        className={`flex items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
+                        className={`flex items-center rounded-xl px-3 py-2 text-[13px] transition-colors ${
                           childActive
-                            ? "bg-white/10 text-white ring-1 ring-inset ring-white/15"
-                            : "text-white/60 hover:bg-white/5 hover:text-white"
+                            ? "bg-white/10 font-medium text-white"
+                            : "font-normal text-white/55 hover:bg-white/5 hover:text-white"
                         }`}
                       >
                         <span className="truncate">{child.label}</span>
