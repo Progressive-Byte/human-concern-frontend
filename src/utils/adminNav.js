@@ -10,8 +10,11 @@ import { adminHasPermission } from "./adminPermissions";
 export const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: "overview", permission: "dashboard.read" },
   { href: "/admin/campaigns", label: "Campaigns", icon: "campaigns", permission: "campaigns.read" },
-  { href: "/admin/forms", label: "Forms", icon: "forms", permission: "forms.read" },
-  { href: "/admin/forms/thank-you-appeals", label: "Thank-you Appeals", icon: "forms", permission: "forms.read" },
+  { href: "/admin/forms", label: "Forms", icon: "forms", permission: "forms.read",
+    // Sub-item: rendered indented under Forms. Clicking Forms itself still opens the forms list.
+    children: [
+      { href: "/admin/forms/thank-you-appeals", label: "Thank-you Appeals", permission: "forms.read" },
+    ] },
   { href: "/admin/categories", label: "FC Categories", icon: "categories", permission: "categories.read" },
   { href: "/admin/causes", label: "Causes", icon: "causes", permission: "causes.read" },
   { href: "/admin/designations", label: "Designations", icon: "designations", permission: "designations.read" },

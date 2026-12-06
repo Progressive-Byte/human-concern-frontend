@@ -317,11 +317,25 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
   const navRef = useRef(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
 
-  const isActive = (href) => (href ? (href === "/admin" ? pathname === href : pathname?.startsWith(href)) : false);
+  /*
+    Exact match for a parent that has sub-items, so opening a child page does not light up the
+    parent too — a prefix match would highlight both Forms and Thank-you Appeals at once.
+  */
+  const isActive = (href, hasChildren = false) => {
+    if (!href) return false;
+    if (href === "/admin") return pathname === href;
+    if (hasChildren) return pathname === href;
+    return pathname?.startsWith(href);
+  };
 
   const hasPermission = (required) => adminHasPermission(admin, required);
 
-  const visibleNavItems = navItems.filter((item) => hasPermission(item.permission));
+  // A parent is dropped when neither it nor any of its sub-items is allowed.
+  const visibleNavItems = navItems
+    .map((item) => (item.children
+      ? { ...item, children: item.children.filter((c) => hasPermission(c.permission)) }
+      : item))
+    .filter((item) => hasPermission(item.permission) && (!item.children || item.children.length > 0));
 
   useEffect(() => {
     const el = navRef.current;
@@ -398,7 +412,8 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
           className="h-full space-y-1 overflow-y-auto px-3 py-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
         >
           {visibleNavItems.map((item) => {
-          const active = isActive(item.href);
+          const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+          const active = isActive(item.href, hasChildren);
           const base = `flex cursor-pointer items-center rounded-2xl py-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
             collapsed ? "justify-center px-3" : "gap-3 px-3"
           }`;
@@ -417,20 +432,45 @@ const AdminSidebar = ({ onNavigate, collapsible = false }) => {
           }
 
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => onNavigate?.()}
-              title={collapsed ? item.label : undefined}
-              aria-label={item.label}
-              aria-current={active ? "page" : undefined}
-              className={`${base} ${
-                active ? "bg-white/10 text-white ring-1 ring-inset ring-white/15" : "text-white/70 hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <NavIcon name={item.icon} className={active ? "text-white" : "text-white/60"} />
-              {!collapsed ? <span>{item.label}</span> : null}
-            </Link>
+            <div key={item.href}>
+              <Link
+                href={item.href}
+                onClick={() => onNavigate?.()}
+                title={collapsed ? item.label : undefined}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
+                className={`${base} ${
+                  active ? "bg-white/10 text-white ring-1 ring-inset ring-white/15" : "text-white/70 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <NavIcon name={item.icon} className={active ? "text-white" : "text-white/60"} />
+                {!collapsed ? <span>{item.label}</span> : null}
+              </Link>
+
+              {/* Sub-items: indented under their parent, with a rail line so the nesting reads. */}
+              {hasChildren && !collapsed ? (
+                <div className="mt-1 ml-[26px] border-l border-solid border-white/10 pl-3">
+                  {item.children.map((child) => {
+                    const childActive = isActive(child.href);
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        onClick={() => onNavigate?.()}
+                        aria-current={childActive ? "page" : undefined}
+                        className={`flex items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
+                          childActive
+                            ? "bg-white/10 text-white ring-1 ring-inset ring-white/15"
+                            : "text-white/60 hover:bg-white/5 hover:text-white"
+                        }`}
+                      >
+                        <span className="truncate">{child.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
           );
           })}
         </nav>
