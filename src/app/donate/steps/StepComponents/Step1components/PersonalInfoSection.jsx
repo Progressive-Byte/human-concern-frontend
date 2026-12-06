@@ -6,6 +6,8 @@ import Field from "@/components/ui/Field";
 import PhoneField from "@/components/ui/PhoneField";
 import MarketingConsent from "./MarketingConsent";
 import { EditIcon } from "@/components/common/SvgIcon";
+import { getDetectedCountry } from "@/utils/detectedCountry";
+import { resolveCountryIso } from "@/utils/isoHelpers";
 
 const PersonalInfoSection = ({
   isAuthenticated,
@@ -29,6 +31,26 @@ const PersonalInfoSection = ({
   useEffect(() => {
     if (String(data.organization ?? "").trim()) setShowOrganization(true);
   }, [data.organization]);
+
+  /*
+    The dial code to suggest for the phone field. The donor's own country wins, then the
+    address country, and only a blank form falls back to the country the server detected.
+    PhoneField only applies it while the number box is still empty.
+  */
+  const [detectedIso, setDetectedIso] = useState("");
+  useEffect(() => {
+    if (resolveCountryIso(data.donorCountryCode) || resolveCountryIso(data.country)) return;
+    let alive = true;
+    getDetectedCountry().then((iso) => {
+      if (alive && iso) setDetectedIso(iso);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [data.donorCountryCode, data.country]);
+
+  const suggestedPhoneIso =
+    resolveCountryIso(data.donorCountryCode) || resolveCountryIso(data.country) || detectedIso;
 
   const handleOrganizationToggle = (next) => {
     setShowOrganization(next);
@@ -80,7 +102,7 @@ const PersonalInfoSection = ({
         <Field label="Last Name"  required placeholder="Doe"  {...personalField("lastName")}  />
       </div>
 
-      <PhoneField {...personalField("phone")} />
+      <PhoneField {...personalField("phone")} suggestedIso={suggestedPhoneIso} />
 
       {/*
         The optional tick-boxes form one panel. The Organization field opens inside that panel,

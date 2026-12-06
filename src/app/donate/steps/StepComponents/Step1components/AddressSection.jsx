@@ -11,6 +11,7 @@ import GooglePlacesInput from "@/components/common/GooglePlacesInput";
 import { ChevronIcon } from "@/components/common/SvgIcon";
 import { resolveCountryIso, resolveStateIso } from "@/utils/isoHelpers";
 import { countryUsesPostalCode, isValidPostalCode } from "@/utils/postalCode";
+import { getDetectedCountry } from "@/utils/detectedCountry";
 
 const AddressSection = ({ setError, addressExpanded, setAddressExpanded, addressManual, setAddressManual }) => {
   const { data, update } = useDonation();
@@ -33,6 +34,14 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
   const [stateCode, setStateCode] = useState("");
   const [zipTouched, setZipTouched] = useState(false);
   const prefillAttempted = useRef(false);
+  // The country detection filled in, so the profile can tell it apart from a donor's own pick.
+  const detectedIsoRef = useRef("");
+
+  // Latest draft, so the async country lookup never writes over what the donor has typed.
+  const dataRef = useRef(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   // On mount only: an address that is already filled (draft or profile prefill) starts
   // collapsed. Deliberately NOT reactive — watching addressLine1/city here collapsed the
@@ -44,6 +53,23 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
 
   useEffect(() => {
     const existing = resolveCountryIso(data.donorCountryCode) || resolveCountryIso(data.country);
+    // What the account says the country is. This always has the last word.
+    const fromUser = resolveCountryIso(user?.country || "") || resolveCountryIso(user?.address?.country || "");
+
+    /*
+      The account's country wins over what we detected. Replace only a value detection
+      itself put there, or a blank one. A country the donor picked stays.
+    */
+    if (fromUser) {
+      const changedByDonor = existing && existing !== detectedIsoRef.current;
+      if (!changedByDonor && existing !== fromUser) {
+        const c = Country.getCountryByCode(fromUser);
+        setCountryCode(fromUser);
+        if (c) update({ country: c.name, donorCountryCode: c.isoCode });
+        return;
+      }
+    }
+
     if (existing) {
       setCountryCode((prev) => (prev === existing ? prev : existing));
       // A pre-filled country usually arrives as a NAME with no ISO (e.g. from the profile),
@@ -53,10 +79,7 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
       }
       return;
     }
-    if (prefillAttempted.current) return;
-    prefillAttempted.current = true;
 
-    const fromUser = resolveCountryIso(user?.country || "") || resolveCountryIso(user?.address?.country || "");
     if (fromUser) {
       const c = Country.getCountryByCode(fromUser);
       setCountryCode(fromUser);
@@ -64,9 +87,43 @@ const AddressSection = ({ setError, addressExpanded, setAddressExpanded, address
       return;
     }
 
-    // No country from the draft or the donor's profile: the donor picks one from the dropdown.
-    // (There used to be an ipapi.co IP lookup here — dropped: it needed a third-party request on
-    // the donate path, failed CORS intermittently, and only replaced one manual selection.)
+    if (prefillAttempted.current) return;
+    prefillAttempted.current = true;
+
+    /*
+      Nothing from the draft or the donor's profile, so ask the server for the visitor's
+      country. It reads the proxy header (cf-ipcountry) and costs no third-party call. The
+      answer only fills a blank form, and only if the donor has not picked a country in the
+      meantime. The phone dial code reads the same draft field, so it follows along.
+    */
+    let alive = true;
+    getDetectedCountry().then((iso) => {
+      if (!alive) return;
+      if (!iso) {
+        // Nothing detected (no proxy header, e.g. on localhost). Allow a later attempt.
+        prefillAttempted.current = false;
+        return;
+      }
+      const current = dataRef.current || {};
+      const alreadyPicked =
+        resolveCountryIso(current.donorCountryCode) || resolveCountryIso(current.country);
+      if (alreadyPicked) return;
+
+      const c = Country.getCountryByCode(iso);
+      if (!c) return;
+      detectedIsoRef.current = iso;
+      setCountryCode(iso);
+      update({ country: c.name, donorCountryCode: c.isoCode });
+    });
+
+    return () => {
+      /*
+        This effect re-runs when the signed-in user arrives. If that happens mid-lookup, cancel
+        this answer but allow the next run to ask again, otherwise the country is never filled.
+      */
+      if (!detectedIsoRef.current) prefillAttempted.current = false;
+      alive = false;
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.donorCountryCode, data.country, user]);
 

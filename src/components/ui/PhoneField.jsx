@@ -36,10 +36,23 @@ function splitPhone(value) {
   return { iso, number: digits.slice(match.phonecode.length) };
 }
 
-const PhoneField = ({ value, onChange, readOnly, label = "Phone (Optional)" }) => {
+const PhoneField = ({ value, onChange, readOnly, label = "Phone (Optional)", suggestedIso = "" }) => {
   const [phone, setPhone] = useState(() => splitPhone(value));
   const { iso, number } = phone;
   const lastEmitted = useRef(value ?? "");
+  // Set as soon as the donor picks a dial code themselves, so the suggestion stops.
+  const userPickedCode = useRef(false);
+
+  /*
+    Fill the dial code from the country we detected, but only while nothing has been
+    typed and the donor has not chosen a code. A number the donor started, an account
+    prefill, or a code they picked always wins.
+  */
+  useEffect(() => {
+    if (!suggestedIso || number || readOnly || userPickedCode.current) return;
+    if (iso === suggestedIso) return;
+    setPhone({ iso: suggestedIso, number });
+  }, [suggestedIso, number, readOnly, iso]);
 
   // Re-sync if the value changes from outside (auth pre-fill, logout reset, back-nav) —
   // but not when the change originated from this component's own onChange calls.
@@ -69,6 +82,7 @@ const PhoneField = ({ value, onChange, readOnly, label = "Phone (Optional)" }) =
   };
 
   const handleCountryChange = (isoCode) => {
+    userPickedCode.current = true;
     setPhone({ iso: isoCode, number });
     emit(isoCode, number);
   };
