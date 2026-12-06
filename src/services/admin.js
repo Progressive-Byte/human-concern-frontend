@@ -78,6 +78,18 @@ export function getAdminCampaignForms(campaignId) {
   return adminApiRequest(`/admin/campaigns/${campaignId}/forms`, { method: "GET" });
 }
 
+/* Thank-you page "Support other urgent appeals!" list. Form ids are in display order. */
+export function getAdminThankYouAppeals() {
+  return adminApiRequest("/admin/forms/thank-you-appeals", { method: "GET" });
+}
+
+export function updateAdminThankYouAppeals(payload) {
+  return adminApiRequest("/admin/forms/thank-you-appeals", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
 // -----------------------------
 // Categories
 // -----------------------------

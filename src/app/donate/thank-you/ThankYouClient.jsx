@@ -91,6 +91,8 @@ const ThankYouClient = () => {
   const [receiptOpen, setReceiptOpen] = useState(false);
 
   const receiptTargetRef = useRef(null);
+  // The form id for the thank-you appeals list, latched on first sight (see the fetch below).
+  const excludedFormIdRef = useRef("");
 
   /* Read once, after mount, so a reload can still show and download the receipt. */
   const [storedReceiptTarget, setStoredReceiptTarget] = useState(null);
@@ -119,6 +121,11 @@ const ThankYouClient = () => {
   })();
   const numberOfDays = data.numberOfDays ?? 0;
   const campaignTitle = data.campaignTitle ?? "";
+  /*
+    The form this donation belongs to. The wizard stores it as `campaignId`; the receipt carries
+    the same id under `campaignId` and is the only copy that survives a reload.
+  */
+  const currentFormId = String(data.campaignId || receipt?.campaignId || "").trim();
   const donorEmail = data.email ?? data.donorEmail ?? "";
   const donationId = data.donationId ?? data.finalizedDonationId ?? "";
 
@@ -403,13 +410,24 @@ const ThankYouClient = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatchState, needsFinalize, finalizeLoading, finalizeError, receiptAttempt, isAuthenticated]);
 
+  /*
+    "Support other urgent appeals!" comes from its own admin-curated list, not the homepage
+    Featured one. `excludeFormId` is the form the donor just completed, so it never appears under
+    "other" appeals.
+  */
   useEffect(() => {
-    fetch(`${apiBase}campaigns/featured`)
+    // Latched once: after a reload the id arrives with the receipt, and a refetch without it
+    // would briefly show the form the donor just gave to.
+    const excludeId = excludedFormIdRef.current || currentFormId;
+    if (excludeId) excludedFormIdRef.current = excludeId;
+
+    const exclude = excludeId ? `?excludeFormId=${encodeURIComponent(excludeId)}` : "";
+    fetch(`${apiBase}campaigns/thank-you-appeals${exclude}`)
       .then((r) => r.json())
       .then((res) => setCampaigns(res?.data?.items || []))
-      .catch(() => {})
+      .catch(() => setCampaigns([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [currentFormId]);
 
   // Clear the wizard session once we're on the success screen — for guests AND signed-in donors
   // (the receipt request above already captured what it needs).
@@ -677,9 +695,8 @@ const ThankYouClient = () => {
         />
       )}
 
-      <div className="mt-16">
-        <CampaignsSection loading={loading} campaigns={campaigns} />
-      </div>
+      {/* The section spaces itself out, so hiding it leaves no empty gap. */}
+      <CampaignsSection loading={loading} campaigns={campaigns} />
     </main>
   );
 };

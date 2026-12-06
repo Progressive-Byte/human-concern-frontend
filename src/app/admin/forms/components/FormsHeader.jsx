@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import AdminHeaderActions from "@/app/admin/components/AdminHeaderActions";
 import DataExportLink from "@/app/admin/components/DataExportLink";
 import { useAdminAuth } from "@/context/AdminAuthContext";
@@ -16,6 +17,13 @@ const FormsHeader = ({ onCreate }) => {
 
       <div className="flex flex-wrap items-center gap-3">
         <DataExportLink tables="campaign_forms" />
+
+        <Link
+          href="/admin/forms/thank-you-appeals"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-solid border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#111827] transition-colors duration-200 hover:bg-[#F9FAFB]"
+        >
+          Thank-you appeals
+        </Link>
 
         <button
           type="button"
