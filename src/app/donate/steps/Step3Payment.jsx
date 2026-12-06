@@ -418,6 +418,15 @@ const Step3Payment = () => {
       onPrev={() => handlePrev(2)}
       prevLabel="Back"
       nextLabel={nextLabel}
+      /* The submit takes a moment: show a spinner and one line, so it never looks frozen. */
+      busy={submitting}
+      busyHint={
+        submitting
+          ? isRecurring
+            ? "Setting up your secure recurring payment. This takes a few seconds."
+            : "Setting up your secure payment. This takes a few seconds."
+          : ""
+      }
     >
       <div className="flex flex-col gap-4">
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { apiRequest } from "@/services/api";
+import { preloadStripeFromSettings } from "@/utils/preloadStripe";
 import { DebitCreditCardIcon } from "@/components/common/SvgIcon";
 import {
   buildDonorReturnParams,
@@ -118,6 +119,8 @@ const PaymentGatewaySelector = ({
     apiRequest("payment/settings")
       .then((res) => {
         if (!alive) return;
+        /* Warm Stripe.js while the donor picks a gateway, not after they press Pay. */
+        preloadStripeFromSettings(res);
         const providersByKey = res?.data?.gateways ?? {};
         const SUPPORTED = new Set(["stripe", "paypal"]);
 

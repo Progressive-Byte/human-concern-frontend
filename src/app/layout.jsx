@@ -153,6 +153,15 @@ const RootLayout = ({ children }) => {
 })();
           `}
         </Script>
+
+        {/*
+          Opens the connection to Stripe before the donor reaches the payment step. The card
+          form then only has to fetch, not dial out from scratch. `preconnect` is cheap and the
+          browser drops an unused connection on its own.
+        */}
+        <link rel="preconnect" href="https://js.stripe.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://api.stripe.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://js.stripe.com" />
       </head>
       <body className="antialiased">
         <RouteProgressBar />

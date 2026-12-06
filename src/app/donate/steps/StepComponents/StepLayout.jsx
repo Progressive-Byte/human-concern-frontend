@@ -24,6 +24,9 @@ const StepLayout = ({
   onPrev,
   nextLabel,
   prevLabel,
+  /* While a slow request runs: spins on the button, blocks a second press, explains the wait. */
+  busy = false,
+  busyHint = "",
 }) => {
   const router = useRouter();
   const { data } = useDonation();
@@ -56,27 +59,50 @@ const StepLayout = ({
   }, [summaryOpen]);
 
   const navRow = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        {step > 1 ? (
-          <button
-            onClick={() => onPrev ? onPrev() : router.push(`${base}/${step - 1}`)}
-            className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 text-[#383838] text-[14px] font-medium hover:border-[#AEAEAE] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {ArrowPrevIcon}
-            {resolvedPrevLabel}
-          </button>
-        ) : (
-          <div />
-        )}
+    <div className="flex flex-col gap-2">
+      {/*
+        Shown only while waiting. It says what is happening, so a slow payment setup does not
+        read as a frozen page.
+      */}
+      {busy && busyHint ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-center text-[11.5px] leading-snug text-[#737373]"
+        >
+          {busyHint}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {step > 1 ? (
+            <button
+              onClick={() => onPrev ? onPrev() : router.push(`${base}/${step - 1}`)}
+              className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 text-[#383838] text-[14px] font-medium hover:border-[#AEAEAE] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {ArrowPrevIcon}
+              {resolvedPrevLabel}
+            </button>
+          ) : (
+            <div />
+          )}
+        </div>
+        <button
+          onClick={busy ? undefined : onNext}
+          disabled={busy}
+          aria-busy={busy || undefined}
+          className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#1A1A1A] px-5 py-2.5 text-[14px] font-semibold text-white transition-all hover:bg-[#333333] active:scale-95 cursor-pointer whitespace-nowrap disabled:cursor-wait disabled:opacity-80 disabled:active:scale-100 sm:flex-none sm:px-6"
+        >
+          {busy ? (
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/35 border-t-white"
+            />
+          ) : null}
+          {resolvedNextLabel}
+          {busy ? null : ArrowNextIcon}
+        </button>
       </div>
-      <button
-        onClick={onNext}
-        className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#1A1A1A] px-5 py-2.5 text-[14px] font-semibold text-white transition-all hover:bg-[#333333] active:scale-95 cursor-pointer whitespace-nowrap sm:flex-none sm:px-6"
-      >
-        {resolvedNextLabel}
-        {ArrowNextIcon}
-      </button>
     </div>
   );
 

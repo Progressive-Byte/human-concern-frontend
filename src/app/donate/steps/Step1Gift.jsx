@@ -21,6 +21,7 @@ import { useGiftAmountSchedule } from "./StepComponents/useGiftAmountSchedule";
 import { useCampaignAddOns } from "./StepComponents/useCampaignAddOns";
 import { resolveFirstInstallment } from "./StepComponents/firstPayment";
 import { apiRequest } from "@/services/api";
+import { preloadStripeFromSettings } from "@/utils/preloadStripe";
 
 const PAYMENT_TYPES = [
   { value: "one-time",  label: "One-time" },
@@ -141,6 +142,11 @@ const Step1Gift = ({ campaignSlug }) => {
         const res = await apiRequest("payment/settings", { method: "GET" });
         if (!alive) return;
         setTipSettings(res?.data?.tips ?? null);
+        /*
+          Warm Stripe.js now, so the payment step has nothing left to download. The response
+          here already carries the key.
+        */
+        preloadStripeFromSettings(res);
       } catch (err) {
         console.error("Failed to fetch payment settings", err);
       }
