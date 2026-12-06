@@ -162,9 +162,10 @@ const PaymentReceiptCard = ({ receipt, error, onRetry, donationId, email }) => {
           <Row label="Currency" value={String(currency).toUpperCase()} />
         </Section>
 
-        {(receipt.donor?.name || receipt.donor?.email || receipt.donor?.organization || receipt.campaignName) && (
+        {(receipt.donor?.name || receipt.donor?.email || receipt.donor?.address || receipt.donor?.organization || receipt.campaignName) && (
           <Section title="Donor">
             <Row label="Name" value={receipt.donor?.name} />
+            <Row label="Address" value={receipt.donor?.address} />
             <Row label="Email" value={receipt.donor?.email} />
             <Row label="Organization" value={receipt.donor?.organization} />
             <Row label="Campaign" value={receipt.campaignName} />
@@ -175,8 +176,8 @@ const PaymentReceiptCard = ({ receipt, error, onRetry, donationId, email }) => {
           <Section title="Fund breakdown">
             {receipt.fundBreakdown.map((row, index) => (
               <LineItem
-                key={`${row.fundCode}-${row.designation}-${index}`}
-                label={[row.fundCode, row.designation].filter(Boolean).join("  —  ") || "Allocation"}
+                key={`${row.designation}-${index}`}
+                label={row.designation || "Allocation"}
                 amount={row.amount}
                 currency={currency}
               />
