@@ -497,6 +497,52 @@ export function getAdminTransactions({ page, limit, sort, order, q, status, prov
   return adminApiRequest(endpoint, { method: "GET" });
 }
 
+/* One transaction, for the admin details page (includes UTM attribution). */
+export function getAdminTransaction(transactionId) {
+  return adminApiRequest(`/admin/transactions/${encodeURIComponent(String(transactionId || "").trim())}`, {
+    method: "GET",
+  });
+}
+
+/* The fields the Excel export picker offers. */
+export function getAdminTransactionExportFields() {
+  return adminApiRequest("/admin/transactions/export-fields", { method: "GET" });
+}
+
+/* Relative URL so the download helper can attach the admin token and stream the file. */
+export function getAdminTransactionExportUrl(transactionId, { fields = [], format = "xlsx" } = {}) {
+  const params = new URLSearchParams();
+  params.set("format", format);
+  if (Array.isArray(fields) && fields.length) params.set("fields", fields.join(","));
+  return `/admin/transactions/${encodeURIComponent(String(transactionId || "").trim())}/export?${params.toString()}`;
+}
+
+/** Downloads one transaction's Excel export. The file is binary, so it goes through a blob. */
+export async function downloadAdminTransactionExport(transactionId, { fields = [], format = "xlsx" } = {}) {
+  const token = getAdminCookie("adminToken");
+  const url = getAdminTransactionExportUrl(transactionId, { fields, format });
+
+  const res = await fetch(`${apiBase}${url.replace(/^\//, "")}`, {
+    method: "GET",
+    credentials: "omit",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`Download failed with status ${res.status}`);
+
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  const filename = match ? match[1] : `transaction-${transactionId}.${format}`;
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objectUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 export function sendTransactionReceipt({ donationId, transactionId } = {}) {
   const body = { donationId };
   if (transactionId) body.transactionId = transactionId;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getAdminForms, getAdminThankYouAppeals, updateAdminThankYouAppeals } from "@/services/admin";
 import { useToast } from "@/app/admin/campaigns/components/ToastProvider";
 import Link from "next/link";
@@ -24,7 +24,7 @@ const ThankYouAppealsClient = () => {
   const toast = useToast();
 
   const [enabled, setEnabled] = useState(true);
-  // [{ id, name, slug, status }] in display order.
+  // [{ id, name, status }] in display order.
   const [picked, setPicked] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -35,15 +35,26 @@ const ThankYouAppealsClient = () => {
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [query, setQuery] = useState("");
 
+  /*
+    Every change is saved straight away, so there is no Save button to forget. Clicks can arrive
+    faster than the network: one write runs at a time, and anything clicked meanwhile is coalesced
+    into a single follow-up write with the newest state.
+  */
+  const pendingRef = useRef(null);
+  const writingRef = useRef(false);
+
+  function applyFromResponse(res) {
+    const data = res?.data ?? res ?? {};
+    setEnabled(data.enabled !== false);
+    setPicked(Array.isArray(data.forms) ? data.forms : []);
+  }
+
   useEffect(() => {
     let alive = true;
     setLoading(true);
     getAdminThankYouAppeals()
       .then((res) => {
-        if (!alive) return;
-        const data = res?.data ?? res ?? {};
-        setEnabled(data.enabled !== false);
-        setPicked(Array.isArray(data.forms) ? data.forms : []);
+        if (alive) applyFromResponse(res);
       })
       .catch((e) => {
         if (!alive) return;
@@ -73,8 +84,7 @@ const ThankYouAppealsClient = () => {
         setOptions(items.filter((item) => item?.formKind !== "simple"));
       })
       .catch(() => {
-        if (!alive) return;
-        setOptions([]);
+        if (alive) setOptions([]);
       })
       .finally(() => {
         if (alive) setOptionsLoading(false);
@@ -84,51 +94,76 @@ const ThankYouAppealsClient = () => {
     };
   }, [pickerOpen, query]);
 
+  async function flush() {
+    // One write at a time. A click during a request only updates `pendingRef`, and the loop
+    // below picks it up, so the final state always reaches the server.
+    if (writingRef.current) return;
+    writingRef.current = true;
+    setSaving(true);
+    setError("");
+
+    try {
+      while (pendingRef.current) {
+        const payload = pendingRef.current;
+        pendingRef.current = null;
+        /*
+          The response is not written back into the list: the admin may already have clicked
+          again, and the page is showing the newest choice. A failure below reloads the truth.
+        */
+        await updateAdminThankYouAppeals({
+          enabled: payload.enabled,
+          formIds: payload.picked.map((f) => f.id),
+        });
+      }
+    } catch (e) {
+      const message = e?.message || "Could not save the change.";
+      setError(message);
+      toast.error(message);
+      // After a failed write the server is the only truth, so show what it really holds.
+      try {
+        applyFromResponse(await getAdminThankYouAppeals());
+      } catch {
+        /* The error above already explains it. */
+      }
+    } finally {
+      writingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  // Show the change at once, then persist it. The list is what the admin chose, so it is not
+  // replaced by the response mid-edit.
+  function commit(nextEnabled, nextPicked) {
+    setEnabled(nextEnabled);
+    setPicked(nextPicked);
+    pendingRef.current = { enabled: nextEnabled, picked: nextPicked };
+    flush();
+  }
+
   const pickedIds = useMemo(() => new Set(picked.map((f) => f.id)), [picked]);
   const atLimit = picked.length >= MAX_PICKED;
 
   function addForm(item) {
     const id = idOf(item);
     if (!id || pickedIds.has(id)) return;
-    setPicked((prev) => [...prev, { id, name: displayName(item), status: statusOf(item) }]);
-    toast.success("Added to the thank-you page list");
+    commit(enabled, [...picked, { id, name: displayName(item), status: statusOf(item) }]);
+    toast.success("Added");
   }
 
   function removeForm(id) {
-    setPicked((prev) => prev.filter((f) => f.id !== id));
+    commit(enabled, picked.filter((f) => f.id !== id));
   }
 
   function move(id, direction) {
-    setPicked((prev) => {
-      const index = prev.findIndex((f) => f.id === id);
-      if (index < 0) return prev;
-      const target = index + direction;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    const index = picked.findIndex((f) => f.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= picked.length) return;
+    const next = [...picked];
+    [next[index], next[target]] = [next[target], next[index]];
+    commit(enabled, next);
   }
 
-  async function save() {
-    setSaving(true);
-    setError("");
-    try {
-      const res = await updateAdminThankYouAppeals({ enabled, formIds: picked.map((f) => f.id) });
-      const data = res?.data ?? res ?? {};
-      if (Array.isArray(data.formIds) && Array.isArray(data.forms)) {
-        setEnabled(data.enabled !== false);
-        setPicked(data.forms);
-      }
-      toast.success("Thank-you page list saved");
-    } catch (e) {
-      const message = e?.message || "Could not save the list.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const statusLabel = saving ? "Saving…" : "All changes saved";
 
   return (
     <main className="min-w-0 space-y-6 p-4 md:p-6">
@@ -141,20 +176,31 @@ const ThankYouAppealsClient = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={`inline-flex items-center gap-1.5 text-[12px] ${saving ? "text-[#6B7280]" : "text-[#16A34A]"}`}
+            aria-live="polite"
+          >
+            {saving ? (
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#D1D5DB] border-t-[#6B7280]" />
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none">
+                <path
+                  d="M5 12l5 5 9-10"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+            {statusLabel}
+          </span>
           <Link
             href="/admin/forms"
             className="inline-flex items-center rounded-xl border border-solid border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#111827] hover:bg-[#F9FAFB]"
           >
             Back to forms
           </Link>
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || loading}
-            className="inline-flex items-center rounded-xl bg-red-600 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
         </div>
       </div>
 
@@ -176,7 +222,8 @@ const ThankYouAppealsClient = () => {
             type="button"
             role="switch"
             aria-checked={enabled}
-            onClick={() => setEnabled((v) => !v)}
+            aria-label="Show the thank-you appeals section"
+            onClick={() => commit(!enabled, picked)}
             disabled={loading}
             className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${enabled ? "bg-red-600" : "bg-[#D1D5DB]"} disabled:opacity-60`}
           >
@@ -216,9 +263,7 @@ const ThankYouAppealsClient = () => {
                 <span className="w-6 text-[12px] font-semibold text-[#6B7280]">{index + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium text-[#111827]">{f.name || "Untitled form"}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-[#6B7280]">
-                    {f.status || "draft"}
-                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-[#6B7280]">{f.status || "draft"}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -269,7 +314,7 @@ const ThankYouAppealsClient = () => {
                 onClick={() => setPickerOpen(false)}
                 className="rounded-lg px-2 py-1 text-[12px] text-[#6B7280] hover:bg-[#F3F4F6]"
               >
-                Close
+                Done
               </button>
             </div>
 
@@ -300,9 +345,13 @@ const ThankYouAppealsClient = () => {
                           type="button"
                           onClick={() => addForm(item)}
                           disabled={already || atLimit}
-                          className="rounded-lg bg-red-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-red-700 disabled:opacity-40"
+                          className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold ${
+                            already
+                              ? "border border-solid border-[#E5E7EB] bg-white text-[#6B7280]"
+                              : "bg-red-600 text-white hover:bg-red-700"
+                          } disabled:cursor-default`}
                         >
-                          {already ? "Added" : "Add"}
+                          {already ? "Added ✓" : "Add"}
                         </button>
                       </li>
                     );

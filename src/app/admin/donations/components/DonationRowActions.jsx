@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import RowActionsPanel from "@/app/admin/components/RowActionsPanel";
 import { useToast } from "@/app/admin/campaigns/components/ToastProvider";
 import { sendTransactionReceipt } from "@/services/admin";
@@ -25,6 +26,7 @@ async function copyText(value) {
 
 const DonationRowActions = ({ donation, onViewBreakdown }) => {
   const toast = useToast();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const rootRef = useRef(null);
@@ -71,6 +73,9 @@ const DonationRowActions = ({ donation, onViewBreakdown }) => {
 
   function handleViewBreakdown() {
     setOpen(false);
+    const id = String(donation?.id || donation?._id || "").trim();
+    // The breakdown is its own page now, so the payment has a URL that can be shared.
+    if (id) router.push(`/admin/donations/${encodeURIComponent(id)}`);
     onViewBreakdown?.();
   }
 

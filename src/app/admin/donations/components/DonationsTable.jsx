@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import DonationRowActions from "./DonationRowActions";
 import DonationStatusPill from "./DonationStatusPill";
-import DonationBreakdownModal from "./DonationBreakdownModal";
 import DonationsPagination from "./DonationsPagination";
 import { AddOnList } from "@/components/common/AddOnList";
 import { SourceBadge } from "@/components/common/SourceBadge";
+import { useRouter } from "next/navigation";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -65,7 +64,13 @@ const DonationsTable = ({
   showingLabel,
   formatAmount,
 }) => {
-  const [breakdownFor, setBreakdownFor] = useState(null);
+  const router = useRouter();
+
+  // One page for a payment, so the row and its breakdown both open the same URL.
+  const openDetail = (row) => {
+    const id = String(row?.id || row?._id || "").trim();
+    if (id) router.push(`/admin/donations/${encodeURIComponent(id)}`);
+  };
 
   if (loading && (!Array.isArray(items) || items.length === 0)) return <Skeleton />;
 
@@ -186,8 +191,8 @@ const DonationsTable = ({
                     <td className="py-4 pr-4 text-right font-semibold">
                       <button
                         type="button"
-                        onClick={() => setBreakdownFor(d)}
-                        title="View payment breakdown"
+                        onClick={() => openDetail(d)}
+                        title="View payment details"
                         className="cursor-pointer rounded-lg px-2 py-1 font-semibold text-[#111827] underline decoration-dotted decoration-[#9CA3AF] underline-offset-4 transition hover:bg-[#F3F4F6]"
                       >
                         {amountFmt(amount, currency)}
@@ -203,7 +208,7 @@ const DonationsTable = ({
                       <DonationStatusPill status={status} />
                     </td>
                     <td className="py-4 pr-5 text-right">
-                      <DonationRowActions donation={d} onViewBreakdown={() => setBreakdownFor(d)} />
+                      <DonationRowActions donation={d} onViewBreakdown={() => openDetail(d)} />
                     </td>
                   </tr>
                 );
@@ -214,12 +219,6 @@ const DonationsTable = ({
       </div>
 
       <DonationsPagination pagination={pagination} onPrev={onPrevPage} onNext={onNextPage} showingLabel={showingLabel} />
-
-      <DonationBreakdownModal
-        donation={breakdownFor}
-        onClose={() => setBreakdownFor(null)}
-        formatAmount={(v) => amountFmt(v, currency)}
-      />
     </section>
   );
 }
