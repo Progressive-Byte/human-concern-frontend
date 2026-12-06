@@ -29,7 +29,7 @@ function readSessionChallengeIds() {
   }
 }
 
-const StripeCheckoutForm = ({ grandTotal, firstPaymentAmount, firstPaymentDate, currency, isRecurring, actionSlot }) => {
+const StripeCheckoutForm = ({ grandTotal, currency, isRecurring, actionSlot }) => {
   const stripe   = useStripe();
   const elements = useElements();
   const router   = useRouter();
@@ -301,9 +301,11 @@ const StripeCheckoutForm = ({ grandTotal, firstPaymentAmount, firstPaymentDate, 
           <span>{isRecurring ? "Setting up…" : "Processing…"}</span>
         </>
       ) : isRecurring ? (
-        firstPaymentAmount != null
-          ? `Authorise split payments — first payment ${sym}${Number(firstPaymentAmount).toFixed(2)}${firstPaymentDate ? ` on ${firstPaymentDate}` : ""}`
-          : `Authorise Split Payments (${sym}${(grandTotal ?? 0).toFixed(2)})`
+        /*
+          A short label. The first payment date and amount already sit above the button, so
+          repeating them here only made the button harder to read.
+        */
+        "Set up recurring donation"
       ) : (
         `Pay ${sym}${(grandTotal ?? 0).toFixed(2)}`
       )}

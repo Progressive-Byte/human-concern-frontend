@@ -190,11 +190,15 @@ export function useGiftAmountSchedule({
   useEffect(() => {
     if (!showSplitChoice && splitMode !== "repeat") setSplitMode("repeat");
   }, [showSplitChoice, splitMode]);
-  // Restore a real stored choice only. "custom" is no longer a default, so a fresh visit
-  // starts with nothing picked and the schedule dropdown asks the donor to choose.
-  const [activePreset,    setActivePreset]    = useState(
-    data.schedulePreset && data.schedulePreset !== "custom" ? data.schedulePreset : ""
-  );
+  /*
+    Restore the donor's stored choice exactly, including "custom".
+
+    The earlier rule dropped "custom" here so a fresh visit starts with nothing picked. A fresh
+    visit has no stored value anyway, so that guard was not needed for it. The rule did break
+    going back: a donor who chose Custom came back to the admin's default preset (usually Daily),
+    and their own date amounts were hidden behind it.
+  */
+  const [activePreset,    setActivePreset]    = useState(data.schedulePreset ?? "");
   const [scheduleState,   setScheduleState]   = useState({
     scheduleType:   data.scheduleType   ?? "specific_dates",
     scheduleConfig: data.scheduleConfig ?? {},

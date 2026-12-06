@@ -376,8 +376,6 @@ const PaymentPanel = ({ actionSlot }) => {
             <Elements key={elementsKey} stripe={stripePromise} options={elementsOptions}>
               <StripeCheckoutForm
                 grandTotal={data.grandTotal}
-                firstPaymentAmount={data.firstPaymentAmount}
-                firstPaymentDate={data.firstPaymentDate}
                 currency={data.currency}
                 isRecurring={isRecurring}
                 actionSlot={actionSlot}

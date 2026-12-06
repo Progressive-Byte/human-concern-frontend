@@ -183,10 +183,13 @@ const RecurringSchedule = ({
   const fallbackPresetId = defaultPresetId && visibleApiPresets.some((p) => p.id === defaultPresetId)
     ? defaultPresetId
     : "";
+  /*
+    The stored choice is restored exactly, "custom" included, so going back reopens the donor's
+    own editor with their dates and amounts. The admin default is only used when there is no
+    stored choice at all, which is the fresh-visit case.
+  */
   const [activePreset,   setActivePreset]   = useState(
-    initialActivePreset && initialActivePreset !== "custom"
-      ? initialActivePreset
-      : fallbackPresetId
+    initialActivePreset ? initialActivePreset : fallbackPresetId
   );
   const [makeUpMissedDates, setMakeUpMissedDates] = useState(Boolean(initialMakeUpMissedDates));
   const [scheduleType,   setScheduleType]   = useState(initialScheduleType ?? "specific_dates");

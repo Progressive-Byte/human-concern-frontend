@@ -455,7 +455,13 @@ const Step3Payment = () => {
             amount={amountTier}
             currency={currency}
             onSwitch={() => {
-              update({ paymentType: "recurring" });
+              /*
+                The donor is already at the payment step with their details filled. The flag
+                tells Step 1 to come straight back here after the schedule is set, instead of
+                sending them through the details step again. It is cleared when used, so it
+                applies to this one switch only.
+              */
+              update({ paymentType: "recurring", returnToStep: 3 });
               router.push(`${base}/1`);
             }}
           />

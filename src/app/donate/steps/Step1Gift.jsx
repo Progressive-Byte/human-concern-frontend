@@ -345,6 +345,18 @@ const Step1Gift = ({ campaignSlug }) => {
       causeDropdownValue,
     });
     update({ progressPercent: progress.percent });
+
+    /*
+      The donor switched to recurring from the payment step, so their details are already filled.
+      Take them straight back there instead of through the details step again. The flag is cleared
+      as it is read, so it never affects a later Continue.
+    */
+    if (data.returnToStep === 3) {
+      update({ returnToStep: null });
+      handleNext(3);
+      return;
+    }
+
     handleNext(2);
   };
 
