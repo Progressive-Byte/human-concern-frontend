@@ -38,6 +38,7 @@ const FundBreakdownTable = ({
   onChangeSort,
   onPrevPage,
   onNextPage,
+  onOpen,
 }) => {
   if (loading && (!Array.isArray(items) || items.length === 0)) return <Skeleton />;
 
@@ -94,7 +95,16 @@ const FundBreakdownTable = ({
               rows.map((row, idx) => (
                 <tr
                   key={`${row?.fundCode || "unassigned"}-${row?.currency || ""}-${idx}`}
-                  className="border-t border-[#F3F4F6] transition-colors duration-200 hover:bg-[#F9FAFB]"
+                  onClick={() => onOpen?.(row)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onOpen?.(row);
+                    }
+                  }}
+                  role={onOpen ? "button" : undefined}
+                  tabIndex={onOpen ? 0 : undefined}
+                  className={`border-t border-[#F3F4F6] transition-colors duration-200 hover:bg-[#F9FAFB] ${onOpen ? "cursor-pointer" : ""}`}
                 >
                   <td className="px-5 py-4 align-top">
                     <div className="flex flex-col gap-1">

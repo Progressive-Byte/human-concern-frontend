@@ -611,6 +611,16 @@ export function getAdminFundBreakdown(options = {}) {
   return adminApiRequest(endpoint, { method: "GET" });
 }
 
+export function getAdminFundDetail(fundCode, options = {}) {
+  const query = buildFundBreakdownParams(options).toString();
+  const segment = encodeURIComponent(String(fundCode || "unassigned"));
+  const endpoint = query
+    ? `/admin/fund-breakdown/${segment}?${query}`
+    : `/admin/fund-breakdown/${segment}`;
+
+  return adminApiRequest(endpoint, { method: "GET" });
+}
+
 export function getAdminSettingsGeneral() {
   return adminApiRequest("/admin/settings/general", { method: "GET" });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertIcon } from "@/components/common/SvgIcon";
 import { formatCurrency } from "@/utils/helpers";
 import { SUPPORTED_FORM_CURRENCY_OPTIONS } from "@/utils/currencies";
@@ -103,6 +104,7 @@ function normalizeFundRow(raw) {
 }
 
 const AdminFundBreakdownPage = () => {
+  const router = useRouter();
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const debouncedQ = useDebouncedValue(filters.q, 300);
 
@@ -225,6 +227,17 @@ const AdminFundBreakdownPage = () => {
 
   const formatAmount = (amount, curr) => formatCurrency(Number(amount || 0), String(curr || "USD"));
 
+  function openFund(row) {
+    const q = new URLSearchParams();
+    if (row?.currency) q.set("currency", row.currency);
+    if (filters.from) q.set("from", filters.from);
+    if (filters.to) q.set("to", filters.to);
+    if (filters.campaignIds.length) q.set("campaignIds", filters.campaignIds.join(","));
+    if (filters.formIds.length) q.set("formIds", filters.formIds.join(","));
+    const segment = encodeURIComponent(String(row?.fundCode || "unassigned"));
+    router.push(`/admin/fund-breakdown/${segment}?${q.toString()}`);
+  }
+
   function refresh() {
     setRefreshKey((value) => value + 1);
   }
@@ -280,6 +293,7 @@ const AdminFundBreakdownPage = () => {
         }
         onPrevPage={() => setFilters((prev) => ({ ...prev, page: String(Math.max(1, currentPage - 1)) }))}
         onNextPage={() => setFilters((prev) => ({ ...prev, page: String(Math.min(totalPages, currentPage + 1)) }))}
+        onOpen={openFund}
       />
     </main>
   );
