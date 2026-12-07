@@ -11,10 +11,25 @@ function formatDateTime(value) {
 
 function iconFor(type) {
   const t = String(type || "").toLowerCase();
-  if (t.includes("processed") || t.includes("succeeded")) {
+  if (t.includes("succeeded") || t.includes("processed") || t.includes("resumed")) {
     return (
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
         <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (t.includes("failed") || t.includes("refunded") || t.includes("missed") || t.includes("cancel")) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (t.includes("scheduled") || t.includes("requires_action")) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+        <path d="M12 8v4l2 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <path d="M12 20a8 8 0 1 0-8-8 8 8 0 0 0 8 8z" stroke="currentColor" strokeWidth="2" />
       </svg>
     );
   }
@@ -35,27 +50,29 @@ const ScheduleRecentActivityCard = ({ items = [], loading = false }) => {
           <path d="M12 8v4l2 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           <path d="M12 20a8 8 0 1 0-8-8 8 8 0 0 0 8 8z" stroke="currentColor" strokeWidth="2" />
         </svg>
-        Recent Activity
+        Transaction Activity
       </div>
 
       <div className="mt-4 space-y-3">
         {loading ? (
           <div className="rounded-xl bg-[#F9FAFB] px-4 py-4 text-sm text-[#6B7280]">Loading...</div>
         ) : rows.length === 0 ? (
-          <div className="rounded-xl bg-[#F9FAFB] px-4 py-4 text-sm text-[#6B7280]">No activity.</div>
+          <div className="rounded-xl bg-[#F9FAFB] px-4 py-4 text-sm text-[#6B7280]">No activity yet.</div>
         ) : (
-          rows.slice(0, 6).map((ev, idx) => {
-            const summary = String(ev?.summary || ev?.description || ev?.message || "Activity");
+          rows.slice(0, 12).map((ev, idx) => {
+            const title = String(ev?.title || ev?.summary || ev?.description || ev?.message || "Activity");
+            const detail = String(ev?.detail || "").trim();
             const at = ev?.at || ev?.timestamp || ev?.createdAt || null;
             const type = ev?.type || "";
             return (
-              <div key={`${idx}-${summary}`} className="flex items-start gap-3 rounded-xl bg-[#F9FAFB] px-4 py-3">
-                <span className="mt-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#111827]">
+              <div key={`${idx}-${title}`} className="flex items-start gap-3 rounded-xl bg-[#F9FAFB] px-4 py-3">
+                <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#111827]">
                   {iconFor(type)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold text-[#111827]">{summary}</div>
-                  <div className="mt-1 text-[12px] text-[#6B7280]">{formatDateTime(at)}</div>
+                  <div className="truncate text-[13px] font-semibold text-[#111827]">{title}</div>
+                  {detail ? <div className="mt-0.5 truncate text-[12px] text-[#6B7280]">{detail}</div> : null}
+                  <div className="mt-1 text-[11px] text-[#9CA3AF]">{formatDateTime(at)}</div>
                 </div>
               </div>
             );

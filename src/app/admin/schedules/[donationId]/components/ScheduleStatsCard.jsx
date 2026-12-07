@@ -1,7 +1,5 @@
 "use client";
 
-import { formatCurrency } from "@/utils/helpers";
-
 function StatBox({ label, value, dark = false }) {
   return (
     <div className={`${dark ? "bg-[#111827] text-white" : "bg-[#F9FAFB] text-[#111827]"} rounded-xl p-4`}>
@@ -13,13 +11,12 @@ function StatBox({ label, value, dark = false }) {
 
 const ScheduleStatsCard = ({ stats, loading = false }) => {
   const s = stats && typeof stats === "object" ? stats : {};
-  const currency = String(s?.currency || "USD");
 
-  const totalContributed = formatCurrency(Number(s?.totalContributed ?? s?.totalAmount ?? 0), currency);
   const successRate = `${Number(s?.successRate ?? 0)}%`;
   const failedPayments = Number(s?.failedPayments ?? 0);
   const missedPayments = Number(s?.missedPayments ?? 0);
-  const avgAmount = formatCurrency(Number(s?.avgAmount ?? s?.averageAmount ?? 0), currency);
+  const pauseCount = Number(s?.pauseCount ?? 0);
+  const skipCount = Number(s?.skipCount ?? 0);
 
   return (
     <section className="hc-animate-fade-up hc-hover-lift rounded-2xl border border-solid border-[#E5E7EB] bg-white p-5">
@@ -32,11 +29,11 @@ const ScheduleStatsCard = ({ stats, loading = false }) => {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <StatBox label="Donated on This Plan" value={loading ? "—" : totalContributed} dark />
-        <StatBox label="Success Rate" value={loading ? "—" : successRate} />
+        <StatBox label="Success Rate" value={loading ? "—" : successRate} dark />
         <StatBox label="Failed Payments" value={loading ? "—" : String(failedPayments)} />
         <StatBox label="Missed Payments" value={loading ? "—" : String(missedPayments)} />
-        <StatBox label="Avg. Amount" value={loading ? "—" : avgAmount} />
+        <StatBox label="Pause Count" value={loading ? "—" : String(pauseCount)} />
+        <StatBox label="Skip Count" value={loading ? "—" : String(skipCount)} />
       </div>
     </section>
   );
