@@ -79,11 +79,12 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
       });
   }, [isSpecificDates, data.scheduleConfig, effectiveAmountTier]);
 
-  // Build per-date rows for date_range — only when custom amounts exist
+  // Build per-date rows for date_range. An open-ended plan runs forever (its stored endDate is
+  // only the 12-month horizon), so it has no fixed list; only a finite plan with a start and end
+  // date shows each date here.
   const dateRangeRows = useMemo(() => {
-    if (!isDateRange) return [];
+    if (!isDateRange || data.openEnded) return [];
     const overrides = data.scheduleConfig?.dateAmounts ?? {};
-    if (Object.keys(overrides).length === 0) return [];
     const start = data.scheduleConfig?.startDate?.split("T")[0];
     const end   = data.scheduleConfig?.endDate?.split("T")[0];
     const freq  = data.scheduleConfig?.frequency ?? "daily";
@@ -93,7 +94,7 @@ const DonationPreview = ({ currentStep, showHeading = true }) => {
       const amt      = isCustom ? Number(overrides[d]) : effectiveAmountTier;
       return { d, amt, isCustom };
     });
-  }, [isDateRange, data.scheduleConfig, effectiveAmountTier]);
+  }, [isDateRange, data.openEnded, data.scheduleConfig, effectiveAmountTier]);
 
   // The first charge is the first instalment plus every one-time extra (add-ons) and that
   // instalment's own tip. Show it so the recurring summary isn't read as "every payment costs this".
