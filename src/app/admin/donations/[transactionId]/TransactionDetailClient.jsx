@@ -14,7 +14,7 @@ import {
   hasAttribution,
   linkParamRows,
   utmRows,
-} from "./format";
+} from "../transactionDetail/format";
 
 function Card({ title, action, children }) {
   return (
