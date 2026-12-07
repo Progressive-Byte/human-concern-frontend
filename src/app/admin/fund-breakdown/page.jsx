@@ -89,9 +89,19 @@ function normalizeSummary(res) {
 }
 
 function normalizeFundRow(raw) {
+  const amountsByCurrency = Array.isArray(raw?.amountsByCurrency)
+    ? raw.amountsByCurrency
+        .map((item) => ({
+          currency: String(item?.currency || ""),
+          amount: Number(item?.amount || 0),
+        }))
+        .filter((item) => item.currency)
+    : [];
+
   return {
     fundCode: String(raw?.fundCode ?? ""),
     currency: String(raw?.currency || ""),
+    amountsByCurrency,
     amount: Number(raw?.amount || 0),
     payments: Number(raw?.payments || 0),
     donationCount: Number(raw?.donationCount || 0),
@@ -220,6 +230,9 @@ const AdminFundBreakdownPage = () => {
     const codes = new Set(SUPPORTED_FORM_CURRENCY_OPTIONS.map((option) => option.code));
     items.forEach((row) => {
       if (row.currency) codes.add(row.currency);
+      (row.amountsByCurrency || []).forEach((item) => {
+        if (item.currency) codes.add(item.currency);
+      });
     });
     if (filters.currency) codes.add(filters.currency);
     return Array.from(codes).sort();
@@ -229,7 +242,10 @@ const AdminFundBreakdownPage = () => {
 
   function openFund(row) {
     const q = new URLSearchParams();
-    if (row?.currency) q.set("currency", row.currency);
+    // A merged row can hold several currencies; the detail page still shows one at a time.
+    const rowCurrency =
+      row?.currency || (Array.isArray(row?.amountsByCurrency) ? row.amountsByCurrency[0]?.currency : "");
+    if (rowCurrency) q.set("currency", rowCurrency);
     if (filters.from) q.set("from", filters.from);
     if (filters.to) q.set("to", filters.to);
     if (filters.campaignIds.length) q.set("campaignIds", filters.campaignIds.join(","));

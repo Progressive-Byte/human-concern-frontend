@@ -74,7 +74,6 @@ const FundBreakdownTable = ({
           <thead>
             <tr className="text-left text-[12px] font-medium text-[#6B7280]">
               <th className="px-5 py-3">Cause Code</th>
-              <th className="py-3 pr-4">Currency</th>
               <th className="py-3 pr-4 text-right">Amount</th>
               <th className="py-3 pr-4 text-right">Payments</th>
               <th className="py-3 pr-4 text-right">Donations</th>
@@ -87,14 +86,14 @@ const FundBreakdownTable = ({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-5 py-10 text-center text-sm text-[#6B7280]">
+                <td colSpan={8} className="px-5 py-10 text-center text-sm text-[#6B7280]">
                   No funds found.
                 </td>
               </tr>
             ) : (
               rows.map((row, idx) => (
                 <tr
-                  key={`${row?.fundCode || "unassigned"}-${row?.currency || ""}-${idx}`}
+                  key={`${row?.fundCode || "unassigned"}-${idx}`}
                   onClick={() => onOpen?.(row)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -116,8 +115,17 @@ const FundBreakdownTable = ({
                       ) : null}
                     </div>
                   </td>
-                  <td className="py-4 pr-4 align-top">{row?.currency || "—"}</td>
-                  <td className="py-4 pr-4 align-top text-right font-semibold">{amt(row?.amount, row?.currency)}</td>
+                  <td className="py-4 pr-4 align-top text-right font-semibold">
+                    {Array.isArray(row?.amountsByCurrency) && row.amountsByCurrency.length ? (
+                      <div className="flex flex-col gap-0.5">
+                        {row.amountsByCurrency.map((item) => (
+                          <span key={item.currency}>{amt(item.amount, item.currency)}</span>
+                        ))}
+                      </div>
+                    ) : (
+                      amt(row?.amount, row?.currency)
+                    )}
+                  </td>
                   <td className="py-4 pr-4 align-top text-right">{Number(row?.payments || 0)}</td>
                   <td className="py-4 pr-4 align-top text-right">{Number(row?.donationCount || 0)}</td>
                   <td className="py-4 pr-4 align-top text-right">{Number(row?.uniqueDonors || 0)}</td>

@@ -65,13 +65,12 @@ const FundBreakdownSummaryCards = ({ summary, loading, formatAmount }) => {
   const totals = Array.isArray(s.totalsByCurrency) ? s.totalsByCurrency : [];
   const fmt = typeof formatAmount === "function" ? formatAmount : (v) => String(v ?? "");
 
-  // Amounts are not FX-normalised, so a single figure is only meaningful for one currency.
-  const totalReceived =
-    totals.length === 1
-      ? fmt(totals[0].amount, totals[0].currency)
-      : totals.length === 0
-        ? fmt(0, "USD")
-        : `${totals.length} currencies`;
+  // One figure per currency, like the transactions page: USD and EUR must never be added together.
+  const totalReceivedParts = totals
+    .map((row) => ({ currency: String(row?.currency || "USD"), amount: Number(row?.amount || 0) }))
+    .filter((row) => row.amount !== 0)
+    .map((row) => fmt(row.amount, row.currency));
+  const totalReceived = totalReceivedParts.length ? totalReceivedParts : [fmt(0, "USD")];
 
   return (
     <section className="hc-kpi-grid">
