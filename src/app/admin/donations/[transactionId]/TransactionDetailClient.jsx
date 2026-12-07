@@ -113,12 +113,19 @@ const TransactionDetailClient = () => {
       donation?.openEnded === true ||
       Number(transaction.installmentCount || 0) > 1);
 
+  // One-time gifts are paid at checkout, so a due date only makes sense for scheduled payments.
+  const showDueDate =
+    Boolean(transaction.dueDate) &&
+    (transaction.transactionType === "installment" ||
+      transaction.transactionType === "split_parent" ||
+      donation?.openEnded === true);
+
   const installmentLabel =
     transaction.installmentIndex != null
       ? `${transaction.installmentIndex}${
           donation?.openEnded ? " · Ongoing" : transaction.installmentCount ? ` of ${transaction.installmentCount}` : ""
         }`
-      : "—";
+      : "";
 
   return (
     <main className="min-w-0 space-y-5 p-4 md:p-6">
@@ -175,8 +182,8 @@ const TransactionDetailClient = () => {
               <Row label="Type" value={(transaction.transactionType || "—").replace("_", " ")} />
               <Row label="Status" value={<span className="capitalize">{transaction.status || "—"}</span>} />
               <Row label="Created" value={formatDateTime(transaction.createdAt)} />
-              <Row label="Payment" value={installmentLabel} />
-              <Row label="Due date" value={transaction.dueDate ? formatDateTime(transaction.dueDate) : "—"} />
+              {installmentLabel ? <Row label="Installment" value={installmentLabel} /> : null}
+              {showDueDate ? <Row label="Due date" value={formatDateTime(transaction.dueDate)} /> : null}
               <Row label="Transaction ID" value={<span className="text-[11px] text-[#6B7280]">{transaction.id}</span>} />
               {showDonationId ? (
                 <Row label="Donation ID" value={<span className="text-[11px] text-[#6B7280]">{donation.id}</span>} />
