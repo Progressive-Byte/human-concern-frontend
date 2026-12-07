@@ -53,7 +53,8 @@ const FundDetailClient = () => {
   const params = useParams();
   const searchParams = useSearchParams();
   const fundCode = initialFundCode(params?.fundCode);
-  const currency = (searchParams.get("currency") || "USD").toUpperCase();
+  // No currency in the URL means "all currencies" — the fund shows its money per currency.
+  const currency = (searchParams.get("currency") || "").toUpperCase();
   const from = searchParams.get("from") || "";
   const to = searchParams.get("to") || "";
   const campaignIds = searchParams.get("campaignIds") || "";
@@ -104,10 +105,16 @@ const FundDetailClient = () => {
     };
   }, [fundCode, currency, from, to, campaignIds, formIds, page]);
 
-  const fmt = (value) => formatCurrency(Number(value || 0), currency);
+  const fmt = (value, curr) => formatCurrency(Number(value || 0), String(curr || currency || "USD"));
   const backHref = "/admin/fund-breakdown";
   const currentPage = Number(pagination?.page || 1);
   const totalPages = Number(pagination?.pages || pagination?.totalPages || 1);
+
+  const amountParts = (() => {
+    const rows = Array.isArray(summary?.amountsByCurrency) ? summary.amountsByCurrency : [];
+    if (!rows.length) return [fmt(summary?.amount)];
+    return rows.map((row) => fmt(row.amount, row.currency));
+  })();
 
   return (
     <main className="min-w-0 space-y-6 p-4 md:p-6">
@@ -119,9 +126,11 @@ const FundDetailClient = () => {
           <h1 className="text-[24px] font-semibold leading-tight text-[#111827]">
             Fund {fundCode || "Unassigned"}
           </h1>
-          <span className="rounded-full bg-[#F3F4F6] px-2.5 py-1 text-[12px] font-semibold text-[#111827]">
-            {currency}
-          </span>
+          {currency ? (
+            <span className="rounded-full bg-[#F3F4F6] px-2.5 py-1 text-[12px] font-semibold text-[#111827]">
+              {currency}
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-[13px] text-[#6B7280]">
           Payments received for this cause code
@@ -137,7 +146,7 @@ const FundDetailClient = () => {
       ) : null}
 
       <section className="hc-kpi-grid">
-        <KpiCard label="Amount" value={loading ? "…" : fmt(summary?.amount)} icon={<DollarIcon />} iconPosition="left" />
+        <KpiCard label="Amount" value={loading ? "…" : amountParts} icon={<DollarIcon />} iconPosition="left" />
         <KpiCard label="Payments" value={loading ? "…" : Number(summary?.payments || 0)} icon={<CardIcon />} iconPosition="left" />
         <KpiCard label="Donations" value={loading ? "…" : Number(summary?.donationCount || 0)} icon={<TagIcon />} iconPosition="left" />
         <KpiCard label="Donors" value={loading ? "…" : Number(summary?.uniqueDonors || 0)} icon={<UsersIcon />} iconPosition="left" />
@@ -182,7 +191,7 @@ const FundDetailClient = () => {
                         <div>{campaignForm || "—"}</div>
                         {row?.lineLabel ? <div className="text-[12px] text-[#6B7280]">{row.lineLabel}</div> : null}
                       </td>
-                      <td className="py-4 pr-4 align-top text-right font-semibold">{fmt(row?.amount)}</td>
+                      <td className="py-4 pr-4 align-top text-right font-semibold">{fmt(row?.amount, row?.currency)}</td>
                       <td className="py-4 pr-4 align-top">
                         {row?.transactionId ? (
                           <Link

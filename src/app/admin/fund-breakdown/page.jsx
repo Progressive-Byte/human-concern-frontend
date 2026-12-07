@@ -242,10 +242,7 @@ const AdminFundBreakdownPage = () => {
 
   function openFund(row) {
     const q = new URLSearchParams();
-    // A merged row can hold several currencies; the detail page still shows one at a time.
-    const rowCurrency =
-      row?.currency || (Array.isArray(row?.amountsByCurrency) ? row.amountsByCurrency[0]?.currency : "");
-    if (rowCurrency) q.set("currency", rowCurrency);
+    // No currency in the URL: the detail page shows the fund's money per currency.
     if (filters.from) q.set("from", filters.from);
     if (filters.to) q.set("to", filters.to);
     if (filters.campaignIds.length) q.set("campaignIds", filters.campaignIds.join(","));
