@@ -105,6 +105,13 @@ const TransactionDetailClient = () => {
   const firstTouch = utmRows(donation?.firstTouch);
   const linkParams = linkParamRows(donation?.linkParams);
   const providerRef = providerReferenceLabel(transaction.provider);
+  // Donation ID is shown only on this admin breakdown page. For a one-time gift it just repeats the
+  // transaction, so it is shown only when one gift spans several payments.
+  const showDonationId =
+    Boolean(donation?.id) &&
+    (transaction.transactionType !== "one_time" ||
+      donation?.openEnded === true ||
+      Number(transaction.installmentCount || 0) > 1);
 
   // One-time gifts are paid at checkout, so a due date only makes sense for scheduled payments.
   const showDueDate =
@@ -179,6 +186,9 @@ const TransactionDetailClient = () => {
               {installmentLabel ? <Row label="Installment" value={installmentLabel} /> : null}
               {showDueDate ? <Row label="Due date" value={formatDateTime(transaction.dueDate)} /> : null}
               <Row label="Transaction ID" value={<span className="text-[11px] text-[#6B7280]">{transaction.id}</span>} />
+              {showDonationId ? (
+                <Row label="Donation ID" value={<span className="text-[11px] text-[#6B7280]">{donation.id}</span>} />
+              ) : null}
             </div>
           </Card>
 
