@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import ScheduleRowActions from "./ScheduleRowActions";
 import ScheduleStatusPill from "./ScheduleStatusPill";
 import SchedulesPagination from "./SchedulesPagination";
@@ -94,7 +95,17 @@ const SchedulesTable = ({ items = [], loading = false, pagination = null, curren
                   >
                     <td className="px-5 py-4">
                       <div className="min-w-0">
-                        <div className="truncate font-semibold text-[#111827]">{donorLabel}</div>
+                        {id ? (
+                          <Link
+                            href={`/admin/schedules/${id}`}
+                            className="block truncate font-semibold text-[#111827] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111827]"
+                            title={donorLabel}
+                          >
+                            {donorLabel}
+                          </Link>
+                        ) : (
+                          <div className="truncate font-semibold text-[#111827]">{donorLabel}</div>
+                        )}
                         <div className="mt-1 truncate text-[12px] text-[#6B7280]">{donorEmail || "—"}</div>
                       </div>
                     </td>
