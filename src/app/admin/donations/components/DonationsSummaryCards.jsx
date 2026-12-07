@@ -1,7 +1,7 @@
 "use client";
 
 import KpiCard from "@/app/admin/components/KpiCard";
-import { formatCurrencyTotals } from "@/utils/helpers";
+import { currencyTotalsParts } from "@/utils/helpers";
 
 function ListIcon() {
   return (
@@ -93,10 +93,10 @@ const DonationsSummaryCards = ({ summary = {}, summaryByCurrency = [], loading =
         <>
           <KpiCard label="Total Transactions" value={Number(s.totalTransactions || 0)} icon={<ListIcon />} iconPosition="left" />
           <KpiCard label="Completed" value={Number(s.completedTransactions || 0)} icon={<CheckIcon />} iconPosition="left" />
-          <KpiCard label="Total Amount" value={formatCurrencyTotals(summaryByCurrency, "totalAmount")} icon={<DollarIcon />} iconPosition="left" />
-          <KpiCard label="Tips Collected" value={formatCurrencyTotals(summaryByCurrency, "tipsCollected")} icon={<TipIcon />} iconPosition="left" />
-          <KpiCard label="Processing Fees" value={formatCurrencyTotals(summaryByCurrency, "totalFees")} icon={<FeeIcon />} iconPosition="left" />
-          <KpiCard label="Net Received" value={formatCurrencyTotals(summaryByCurrency, "netCollected")} icon={<DollarIcon />} iconPosition="left" />
+          <KpiCard label="Total Amount" value={currencyTotalsParts(summaryByCurrency, "totalAmount")} icon={<DollarIcon />} iconPosition="left" />
+          <KpiCard label="Tips Collected" value={currencyTotalsParts(summaryByCurrency, "tipsCollected")} icon={<TipIcon />} iconPosition="left" />
+          <KpiCard label="Processing Fees" value={currencyTotalsParts(summaryByCurrency, "totalFees")} icon={<FeeIcon />} iconPosition="left" />
+          <KpiCard label="Net Received" value={currencyTotalsParts(summaryByCurrency, "netCollected")} icon={<DollarIcon />} iconPosition="left" />
         </>
       )}
     </section>

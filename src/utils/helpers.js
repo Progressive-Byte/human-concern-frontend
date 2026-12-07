@@ -8,10 +8,10 @@ export function formatCurrency(value, currency = "USD", locale = "en-US") {
 
 /*
   A summary total may span several currencies (e.g. USD and CAD). Those must never be added
-  together, so each currency keeps its own figure and they are joined for display.
-  Currencies with a zero amount are dropped, unless nothing is left.
+  together, so each currency keeps its own figure. Returns one formatted string per currency,
+  dropping zero amounts unless nothing is left.
 */
-export function formatCurrencyTotals(byCurrency, key) {
+export function currencyTotalsParts(byCurrency, key) {
   const rows = Array.isArray(byCurrency) ? byCurrency : [];
   const parts = rows
     .map((r) => ({
@@ -20,7 +20,7 @@ export function formatCurrencyTotals(byCurrency, key) {
     }))
     .filter((r) => r.amount !== 0)
     .map((r) => formatCurrency(r.amount, r.currency));
-  return parts.length ? parts.join(" · ") : formatCurrency(0, "USD");
+  return parts.length ? parts : [formatCurrency(0, "USD")];
 }
 
 export function formatDate(value, locale = "en-US") {

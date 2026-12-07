@@ -1,6 +1,9 @@
-import { formatCurrencyTotals } from "@/utils/helpers";
+import { currencyTotalsParts } from "@/utils/helpers";
 
 function SummaryCard({ label, value, icon }) {
+  const isList = Array.isArray(value);
+  const items = isList ? (value.length ? value : ["—"]) : null;
+
   return (
     <div className="hc-animate-fade-up hc-hover-lift min-w-0 overflow-hidden rounded-2xl border border-solid border-[#E5E7EB] bg-white p-4">
       <div className="flex items-center gap-4">
@@ -9,9 +12,17 @@ function SummaryCard({ label, value, icon }) {
         </div>
         <div className="min-w-0">
           <p className="text-[12px] text-[#6B7280]">{label}</p>
-          <p className="hc-kpi-value mt-2 font-semibold text-[#111827]" title={String(value)}>
-            {value}
-          </p>
+          {isList ? (
+            <div className="mt-1.5 flex flex-col gap-0.5" title={items.join(" · ")}>
+              {items.map((item, i) => (
+                <span key={i} className="text-[15px] font-semibold leading-tight text-[#111827]">{item}</span>
+              ))}
+            </div>
+          ) : (
+            <p className="hc-kpi-value mt-2 font-semibold text-[#111827]" title={String(value)}>
+              {value}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -35,7 +46,7 @@ const CampaignsSummaryCards = ({ summary, summaryByCurrency = [], loading }) => 
   }
 
   const totalCampaigns = Number(summary?.totalCampaigns || 0).toLocaleString();
-  const totalRaised = formatCurrencyTotals(summaryByCurrency, "totalRaised");
+  const totalRaised = currencyTotalsParts(summaryByCurrency, "totalRaised");
   const totalDonors = Number(summary?.totalDonors || 0).toLocaleString();
   const activeNow = Number(summary?.activeNow || 0).toLocaleString();
 
