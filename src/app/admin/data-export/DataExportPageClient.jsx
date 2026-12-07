@@ -75,6 +75,15 @@ function formatWhen(value) {
   }
 }
 
+function formatDay(value) {
+  if (!value) return "—";
+  try {
+    return new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  } catch {
+    return "—";
+  }
+}
+
 const STATUS_TONES = {
   queued: "bg-amber-50 text-amber-700",
   processing: "bg-blue-50 text-blue-700",
@@ -92,6 +101,9 @@ const DataExportPageClient = () => {
   const [entities, setEntities] = useState([]);
   const [selection, setSelection] = useState({});
   const [format, setFormat] = useState("csv");
+  /* Optional created-date range; empty means "all time". */
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -285,6 +297,10 @@ const DataExportPageClient = () => {
       toast.error("Select at least one table and column");
       return;
     }
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      toast.error("The end date must be on or after the start date");
+      return;
+    }
     setCreating(true);
     setError("");
     try {
@@ -294,6 +310,9 @@ const DataExportPageClient = () => {
           const ids = rowSelection[key] || [];
           return { key, columns, ...(ids.length ? { ids } : {}) };
         }),
+        ...(dateFrom || dateTo
+          ? { filters: { ...(dateFrom ? { from: dateFrom } : {}), ...(dateTo ? { to: dateTo } : {}) } }
+          : {}),
       });
       toast.success("Export queued — it will appear below when ready");
       await loadJobs();
@@ -519,10 +538,51 @@ const DataExportPageClient = () => {
             ))}
           </div>
 
+          <div className="mt-5 border-t border-[#F3F4F6] pt-4">
+            <div className="text-[13px] font-semibold text-[#111827]">3. Date range</div>
+            <p className="mt-1 text-[11px] text-[#6B7280]">
+              Optional. Filters every selected table by created date.
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="w-full rounded-xl border border-solid border-[#E5E7EB] bg-white px-3 py-2 text-[13px] text-[#111827] outline-none transition focus:border-[#111827]/30"
+                aria-label="From date"
+              />
+              <span className="shrink-0 text-[12px] text-[#6B7280]">to</span>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="w-full rounded-xl border border-solid border-[#E5E7EB] bg-white px-3 py-2 text-[13px] text-[#111827] outline-none transition focus:border-[#111827]/30"
+                aria-label="To date"
+              />
+            </div>
+            {dateFrom || dateTo ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+                className="mt-2 cursor-pointer text-[11px] font-semibold text-[#6B7280] hover:text-[#111827]"
+              >
+                Clear range
+              </button>
+            ) : null}
+          </div>
+
           <div className="mt-4 rounded-xl bg-[#F9FAFB] p-3 text-[12px] text-[#6B7280]">
             {selectedTables.length
               ? `${selectedTables.length} table${selectedTables.length !== 1 ? "s" : ""} selected`
               : "No tables selected yet"}
+            {dateFrom || dateTo
+              ? ` · ${dateFrom || "start"} → ${dateTo || "today"}`
+              : ""}
           </div>
 
           <button
@@ -550,6 +610,7 @@ const DataExportPageClient = () => {
                 <th className="px-5 py-3">Created</th>
                 <th className="py-3 pr-4">Admin</th>
                 <th className="py-3 pr-4">Tables</th>
+                <th className="py-3 pr-4">Range</th>
                 <th className="py-3 pr-4">Format</th>
                 <th className="py-3 pr-4">Status</th>
                 <th className="py-3 pr-4">Size</th>
@@ -559,7 +620,7 @@ const DataExportPageClient = () => {
             <tbody>
               {jobs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-[#6B7280]">No exports yet.</td>
+                  <td colSpan={8} className="px-5 py-10 text-center text-sm text-[#6B7280]">No exports yet.</td>
                 </tr>
               ) : (
                 jobs.map((job) => (
@@ -575,6 +636,9 @@ const DataExportPageClient = () => {
                           </span>
                         ))}
                       </div>
+                    </td>
+                    <td className="py-4 pr-4 text-[12px] text-[#6B7280]">
+                      {job.filters ? `${formatDay(job.filters.from)} → ${formatDay(job.filters.to)}` : "All time"}
                     </td>
                     <td className="py-4 pr-4 uppercase">{job.format}</td>
                     <td className="py-4 pr-4">
