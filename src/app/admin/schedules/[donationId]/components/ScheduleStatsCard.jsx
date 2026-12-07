@@ -32,7 +32,7 @@ const ScheduleStatsCard = ({ stats, loading = false }) => {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <StatBox label="Total Contributed" value={loading ? "—" : totalContributed} dark />
+        <StatBox label="Donated on This Plan" value={loading ? "—" : totalContributed} dark />
         <StatBox label="Success Rate" value={loading ? "—" : successRate} />
         <StatBox label="Failed Payments" value={loading ? "—" : String(failedPayments)} />
         <StatBox label="Missed Payments" value={loading ? "—" : String(missedPayments)} />

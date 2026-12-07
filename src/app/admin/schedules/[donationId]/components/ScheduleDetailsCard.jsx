@@ -57,7 +57,7 @@ const ScheduleDetailsCard = ({ schedule, stats, loading = false }) => {
         <Row label="Frequency" value={loading ? "—" : frequency} />
         <Row label="Next Donation Amount" value={loading ? "—" : amount} />
         <Row label="Next Donation Date" value={loading ? "—" : nextDue} />
-        <Row label="Total Donated" value={loading ? "—" : totalContributed} />
+        <Row label="Donated on This Plan" value={loading ? "—" : totalContributed} />
         <Row label="Payments Made" value={loading ? "—" : paymentsMadeLabel} />
         <Row label="Primary Cause" value={loading ? "—" : String(schedule?.primaryCauseLabel || "—")} />
         <Row label="Created On" value={loading ? "—" : createdAt} />
