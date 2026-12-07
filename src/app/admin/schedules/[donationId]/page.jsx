@@ -14,6 +14,7 @@ import ScheduleAllocatedCausesCard from "./components/ScheduleAllocatedCausesCar
 import ScheduleRecentActivityCard from "./components/ScheduleRecentActivityCard";
 import SchedulePaymentHistoryTable from "./components/SchedulePaymentHistoryTable";
 import ScheduleAdminActionsCard from "./components/ScheduleAdminActionsCard";
+import SendDonorEmailModal from "@/app/admin/donors/components/SendDonorEmailModal";
 
 function decodeParam(param) {
   const v = Array.isArray(param) ? param[0] : param;
@@ -62,6 +63,7 @@ const AdminScheduleDetailPage = () => {
   const [error, setError] = useState("");
   const [payload, setPayload] = useState(null);
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [retryingId, setRetryingId] = useState("");
   const canRetrySchedule = useHasPermission("schedules.write");
@@ -83,7 +85,7 @@ const AdminScheduleDetailPage = () => {
         setPayload(unwrapObject(res));
       } catch (e) {
         if (!alive) return;
-        setError(e?.message || "Failed to load schedule details.");
+        setError(e?.message || "Failed to load recurring payment details.");
         setPayload(null);
       } finally {
         if (!alive) return;
@@ -108,7 +110,7 @@ const AdminScheduleDetailPage = () => {
     setCancelLoading(true);
     try {
       await cancelAdminSchedule(donationId);
-      toast.success("Schedule cancelled");
+      toast.success("Recurring payment cancelled");
       refresh();
     } catch (e) {
       toast.error(e?.message || "Cancel failed");
@@ -143,7 +145,7 @@ const AdminScheduleDetailPage = () => {
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
             <path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Back to schedules
+          Back to Recurring Payments
         </button>
       </div>
 
@@ -168,7 +170,13 @@ const AdminScheduleDetailPage = () => {
         </div>
 
         <div className="space-y-4">
-          <ScheduleAdminActionsCard schedule={schedule} loading={loading} onCancel={handleCancel} cancelLoading={cancelLoading} />
+          <ScheduleAdminActionsCard
+            schedule={schedule}
+            loading={loading}
+            onCancel={handleCancel}
+            cancelLoading={cancelLoading}
+            onEmailDonor={() => setEmailOpen(true)}
+          />
         </div>
       </div>
 
@@ -178,6 +186,17 @@ const AdminScheduleDetailPage = () => {
         canRetry={canRetrySchedule}
         retryingId={retryingId}
         onRetry={handleRetry}
+      />
+
+      <SendDonorEmailModal
+        open={emailOpen}
+        donor={{
+          key: String(schedule?.donorDisplay?.key || ""),
+          name: String(schedule?.donorDisplay?.name || schedule?.donorDisplay?.label || ""),
+          email: String(schedule?.donorDisplay?.email || ""),
+        }}
+        onClose={() => setEmailOpen(false)}
+        onSent={() => setEmailOpen(false)}
       />
     </main>
   );

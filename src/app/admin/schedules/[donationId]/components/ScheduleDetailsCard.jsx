@@ -22,7 +22,6 @@ function Row({ label, value }) {
 
 const ScheduleDetailsCard = ({ schedule, stats, loading = false }) => {
   const currency = String(schedule?.currency || "USD");
-  const formName = String(schedule?.formName || "—");
   const frequency = String(schedule?.frequencyLabel || "—");
   const amount = formatCurrency(Number(schedule?.nextDonationAmount ?? 0), currency);
   const nextDue = formatDate(schedule?.nextDueDate ?? schedule?.nextDonationDate ?? schedule?.nextDonation ?? null);
@@ -51,14 +50,13 @@ const ScheduleDetailsCard = ({ schedule, stats, loading = false }) => {
             strokeLinejoin="round"
           />
         </svg>
-        Schedule Details
+        Recurring Details
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-5">
-        <Row label="Form" value={loading ? "—" : formName} />
         <Row label="Frequency" value={loading ? "—" : frequency} />
         <Row label="Next Donation Amount" value={loading ? "—" : amount} />
-        <Row label="Next Donation" value={loading ? "—" : nextDue} />
+        <Row label="Next Donation Date" value={loading ? "—" : nextDue} />
         <Row label="Total Donated" value={loading ? "—" : totalContributed} />
         <Row label="Payments Made" value={loading ? "—" : paymentsMadeLabel} />
         <Row label="Primary Cause" value={loading ? "—" : String(schedule?.primaryCauseLabel || "—")} />

@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
+
 const ScheduleDonorCard = ({ schedule, loading = false }) => {
   const donorDisplay = schedule?.donorDisplay && typeof schedule.donorDisplay === "object" ? schedule.donorDisplay : null;
   const label = String(donorDisplay?.label || "—");
   const email = donorDisplay?.email ? String(donorDisplay.email) : "";
+  const donorKey = String(donorDisplay?.key || "").trim();
   const organization = String(donorDisplay?.organization || "").trim();
   const marketingConsent = donorDisplay?.marketingConsent === true;
   const initials = label
@@ -37,7 +40,16 @@ const ScheduleDonorCard = ({ schedule, loading = false }) => {
               <span className="font-semibold text-[#111827]">{marketingConsent ? "Yes" : "No"}</span>
             </div>
           ) : null}
-          <div className="mt-1">View Full Profile</div>
+          {donorKey ? (
+            <Link
+              href={`/admin/donors/${encodeURIComponent(donorKey)}`}
+              className="mt-1 inline-block text-[#111827] underline decoration-[#E5E7EB] underline-offset-2 hover:decoration-[#111827]"
+            >
+              View Full Profile
+            </Link>
+          ) : (
+            <div className="mt-1">View Full Profile</div>
+          )}
         </div>
       </div>
     </section>

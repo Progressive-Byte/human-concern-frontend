@@ -121,7 +121,7 @@ const SchedulesSummaryCards = ({ summary = {}, summaryByCurrency = [], loading =
         </>
       ) : (
         <>
-          <KpiCard label="Total Schedules" value={Number(s.totalSchedules || 0)} icon={<RepeatIcon />} iconPosition="left" />
+          <KpiCard label="Total Recurring" value={Number(s.totalSchedules || 0)} icon={<RepeatIcon />} iconPosition="left" />
           <KpiCard label="Active" value={Number(s.activeSchedules || 0)} icon={<CheckIcon />} iconPosition="left" />
           <KpiCard label="Est. Monthly Value" value={currencyTotalsParts(summaryByCurrency, "estMonthlyValue")} icon={<DollarIcon />} iconPosition="left" />
           <KpiCard label="Unique Donors" value={Number(s.uniqueDonors || 0)} icon={<UsersIcon />} iconPosition="left" />

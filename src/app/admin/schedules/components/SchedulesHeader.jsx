@@ -21,8 +21,8 @@ const SchedulesHeader = ({ onRefresh, refreshing = false }) => {
   return (
     <div className="hc-animate-fade-up flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
-        <h1 className="text-[24px] font-semibold leading-tight text-[#111827]">Donation Schedules</h1>
-        <p className="mt-1 text-[14px] text-[#6B7280]">View and manage all donor schedules</p>
+        <h1 className="text-[24px] font-semibold leading-tight text-[#111827]">Recurring Payments</h1>
+        <p className="mt-1 text-[14px] text-[#6B7280]">View and manage all donor recurring payments</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

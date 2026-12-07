@@ -25,11 +25,13 @@ function ActionButton({ children, onClick, disabled, variant = "light" }) {
   );
 }
 
-const ScheduleAdminActionsCard = ({ schedule, loading = false, onCancel, cancelLoading = false }) => {
+const ScheduleAdminActionsCard = ({ schedule, loading = false, onCancel, cancelLoading = false, onEmailDonor }) => {
   const { admin } = useAdminAuth();
   const canExportData = adminHasPermission(admin, "data.export");
+  const canEmailDonor = adminHasPermission(admin, "donors.email");
   const status = useMemo(() => String(schedule?.scheduleStatus || "").toLowerCase(), [schedule]);
   const canCancel = status === "active";
+  const donorKey = String(schedule?.donorDisplay?.key || "").trim();
 
   return (
     <section className="hc-animate-fade-up hc-hover-lift rounded-2xl border border-solid border-[#E5E7EB] bg-white p-5">
@@ -51,12 +53,23 @@ const ScheduleAdminActionsCard = ({ schedule, loading = false, onCancel, cancelL
       </div>
 
       <div className="mt-4 space-y-2">
-        <ActionButton disabled={true || loading} variant="dark">
-          View Full Details
+        {donorKey ? (
+          <Link
+            href={`/admin/donors/${encodeURIComponent(donorKey)}`}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#111827] px-4 py-3 text-[13px] font-semibold text-white transition hover:bg-[#111827]/95"
+          >
+            View Full Details
+          </Link>
+        ) : (
+          <ActionButton disabled variant="dark">
+            View Full Details
+          </ActionButton>
+        )}
+        <ActionButton disabled={!donorKey || !canEmailDonor || loading} onClick={() => onEmailDonor?.()}>
+          Email Donor
         </ActionButton>
-        <ActionButton disabled={true || loading}>Email Donor</ActionButton>
         <ActionButton disabled={!canCancel || loading || cancelLoading} onClick={onCancel} variant="danger">
-          {cancelLoading ? "Cancelling..." : "Cancel Schedule"}
+          {cancelLoading ? "Cancelling..." : "Cancel Recurring"}
         </ActionButton>
 
         {canExportData ? (

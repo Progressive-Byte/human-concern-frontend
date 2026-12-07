@@ -11,7 +11,7 @@ const ScheduleDetailHeader = ({ schedule, donationId, loading = false }) => {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="text-[18px] font-semibold text-[#111827]">{loading ? "Loading..." : formName}</div>
-          <div className="mt-1 text-[13px] text-[#6B7280]">{donationId ? `Schedule: ${donationId}` : ""}</div>
+          <div className="mt-1 text-[13px] text-[#6B7280]">{donationId ? `Recurring ID: ${donationId}` : ""}</div>
         </div>
 
         <div className="flex items-center gap-2">

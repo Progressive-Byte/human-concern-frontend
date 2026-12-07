@@ -44,7 +44,7 @@ const SchedulesTable = ({ items = [], loading = false, pagination = null, curren
   return (
     <section className="hc-animate-fade-up hc-hover-lift overflow-hidden rounded-2xl border border-solid border-[#E5E7EB] bg-white">
       <div className="flex items-center justify-between gap-3 px-5 py-4">
-        <div className="text-[18px] font-semibold text-[#111827]">All Schedules ({total})</div>
+        <div className="text-[18px] font-semibold text-[#111827]">All Recurring Payments ({total})</div>
       </div>
 
       <div className="border-t border-[#F3F4F6]" />
@@ -69,7 +69,7 @@ const SchedulesTable = ({ items = [], loading = false, pagination = null, curren
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={10} className="px-5 py-10 text-center text-sm text-[#6B7280]">
-                  No schedules found.
+                  No recurring payments found.
                 </td>
               </tr>
             ) : (
