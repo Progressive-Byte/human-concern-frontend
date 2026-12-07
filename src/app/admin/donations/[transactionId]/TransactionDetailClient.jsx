@@ -105,6 +105,13 @@ const TransactionDetailClient = () => {
   const firstTouch = utmRows(donation?.firstTouch);
   const linkParams = linkParamRows(donation?.linkParams);
   const providerRef = providerReferenceLabel(transaction.provider);
+  // Donation ID only matters when one gift spans several payments; for a plain one-time gift it just
+  // repeats the transaction, so it is hidden.
+  const showDonationId =
+    Boolean(donation?.id) &&
+    (transaction.transactionType !== "one_time" ||
+      donation?.openEnded === true ||
+      Number(transaction.installmentCount || 0) > 1);
 
   const installmentLabel =
     transaction.installmentIndex != null
@@ -171,6 +178,9 @@ const TransactionDetailClient = () => {
               <Row label="Payment" value={installmentLabel} />
               <Row label="Due date" value={transaction.dueDate ? formatDateTime(transaction.dueDate) : "—"} />
               <Row label="Transaction ID" value={<span className="text-[11px] text-[#6B7280]">{transaction.id}</span>} />
+              {showDonationId ? (
+                <Row label="Donation ID" value={<span className="text-[11px] text-[#6B7280]">{donation.id}</span>} />
+              ) : null}
             </div>
           </Card>
 
@@ -284,7 +294,6 @@ const TransactionDetailClient = () => {
             {form?.slug ? <Row label="Form slug" value={form.slug} /> : null}
             <Row label="Payment mode" value={(donation?.paymentMode || "—").replace("_", " ")} />
             <Row label="Open-ended" value={donation?.openEnded ? "Yes" : "No"} />
-            <Row label="Donation ID" value={<span className="text-[11px] text-[#6B7280]">{donation?.id || "—"}</span>} />
           </Card>
 
           {/* Attribution is only drawn when something was actually recorded. */}
