@@ -180,6 +180,7 @@ const TransactionDetailClient = () => {
               />
               <Row label="Provider" value={<span className="capitalize">{transaction.provider || "—"}</span>} />
               <Row label="Type" value={(transaction.transactionType || "—").replace("_", " ")} />
+              <Row label="Payment mode" value={(donation?.paymentMode || "—").replace("_", " ")} />
               <Row label="Status" value={<span className="capitalize">{transaction.status || "—"}</span>} />
               <Row label="Created" value={formatDateTime(transaction.createdAt)} />
               {installmentLabel ? <Row label="Installment" value={installmentLabel} /> : null}
@@ -299,7 +300,6 @@ const TransactionDetailClient = () => {
               }
             />
             {form?.slug ? <Row label="Form slug" value={form.slug} /> : null}
-            <Row label="Payment mode" value={(donation?.paymentMode || "—").replace("_", " ")} />
             <Row label="Open-ended" value={donation?.openEnded ? "Yes" : "No"} />
           </Card>
 
