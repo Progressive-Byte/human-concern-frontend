@@ -186,6 +186,7 @@ const AdminScheduleDetailPage = () => {
         canRetry={canRetrySchedule}
         retryingId={retryingId}
         onRetry={handleRetry}
+        openEnded={schedule?.openEnded === true}
       />
 
       <SendDonorEmailModal

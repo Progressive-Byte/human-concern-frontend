@@ -245,9 +245,9 @@ export function ScheduleSidebar({ loading, totalDonated, currency, nextShort, fr
         ) : (
           <div className="px-4 py-4 space-y-0">
             <div className="bg-[#1A1A1A] px-5 py-4 rounded-2xl">
-              <p className="text-xs font-semibold tracking-widest uppercase text-[#9CA3AF] mb-1">Total Contributed</p>
+              <p className="text-xs font-semibold tracking-widest uppercase text-[#9CA3AF] mb-1">Donated on This Plan</p>
               <p className="text-3xl font-bold text-white">{formatCurrency(totalDonated, currency)}</p>
-              <p className="mt-1 text-xs text-[#6B7280]">Lifetime for this schedule</p>
+              <p className="mt-1 text-xs text-[#6B7280]">Total for this recurring donation</p>
             </div>
 
             <div className="border-b px-5 py-4 border-solid border-[#E5E7EB]">

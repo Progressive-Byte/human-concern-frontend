@@ -224,6 +224,7 @@ const ScheduleDetailPage = () => {
               scheduleStatusKey={String(schedule?.status?.key || "").trim().toLowerCase()}
               installmentBaseAmount={Number(schedule?.installmentBaseAmount ?? schedule?.installmentAmount ?? 0)}
               canModifySchedule={schedule?.canModifySchedule !== false}
+              openEnded={schedule?.openEnded === true}
             />
             {schedule?.providerOutage?.down && schedule?.providerOutage?.alternateAvailable ? (
               <ProviderSwitchCard

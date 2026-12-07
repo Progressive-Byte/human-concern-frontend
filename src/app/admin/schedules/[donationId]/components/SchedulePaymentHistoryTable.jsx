@@ -71,6 +71,7 @@ const SchedulePaymentHistoryTable = ({
   canRetry = false,
   retryingId = "",
   onRetry,
+  openEnded = false,
 }) => {
   const rows = Array.isArray(paymentHistory?.items) ? paymentHistory.items : Array.isArray(paymentHistory) ? paymentHistory : [];
   const currency = String(rows?.[0]?.currency || "USD");
@@ -94,6 +95,12 @@ const SchedulePaymentHistoryTable = ({
     <section className="hc-animate-fade-up hc-hover-lift overflow-hidden rounded-2xl border border-solid border-[#E5E7EB] bg-white">
       <div className="px-5 py-4">
         <div className="text-[18px] font-semibold text-[#111827]">Payment History</div>
+        {openEnded ? (
+          <p className="mt-1 text-[12px] text-[#6B7280]">
+            This is an open-ended recurring payment. It keeps charging every period until cancelled, so only
+            completed payments and the next scheduled one are shown.
+          </p>
+        ) : null}
       </div>
       <div className="border-t border-[#F3F4F6]" />
 

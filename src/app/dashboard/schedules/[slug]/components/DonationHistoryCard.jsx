@@ -59,7 +59,7 @@ const HEADERS = ["Date", "Amount", "Cause", "Status", "Receipt"];
 const EDITABLE_ROW_STATUSES = new Set(["pending", "failed"]);
 const EDITABLE_SCHEDULE_STATUSES = new Set(["active", "paused"]);
 
-function HistoryRow({ row, currency, donationId, onError, onSaved, scheduleStatusKey, installmentBaseAmount, skipEligible, onRequestSkip, onRequestRetry, canModifySchedule = true }) {
+function HistoryRow({ row, currency, donationId, onError, onSaved, scheduleStatusKey, installmentBaseAmount, skipEligible, onRequestSkip, onRequestRetry, canModifySchedule = true, openEnded = false }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -87,7 +87,8 @@ function HistoryRow({ row, currency, donationId, onError, onSaved, scheduleStatu
   // Mirrors the API rule so we never offer an edit that would be rejected. The form-level
   // "flexible recurring schedule" setting also locks the whole plan for the donor.
   const dueAt = row?.date ? new Date(row.date).getTime() : NaN;
-  const canEdit = canModifySchedule !== false
+  const canEdit = !openEnded
+    && canModifySchedule !== false
     && !isSkipped
     && Boolean(transactionId)
     && EDITABLE_SCHEDULE_STATUSES.has(String(scheduleStatusKey || "").toLowerCase())
@@ -95,7 +96,8 @@ function HistoryRow({ row, currency, donationId, onError, onSaved, scheduleStatu
     && Number.isFinite(dueAt)
     && dueAt > Date.now();
   // Same eligibility as the amount edit, plus "not the last remaining payment" (the API refuses it).
-  const canSkip = canEdit && Boolean(skipEligible);
+  // An open-ended plan is charged forever, so it has no skip option either.
+  const canSkip = canEdit && !openEnded && Boolean(skipEligible);
   // Retrying is NOT a schedule change — it just attempts the payment the donor already committed
   // to — so it stays available even when flexible scheduling is off. The API decides eligibility.
   const canRetry = Boolean(row?.canRetry) && Boolean(transactionId);
@@ -320,6 +322,7 @@ export function DonationHistoryCard({
   scheduleStatusKey,
   installmentBaseAmount,
   canModifySchedule = true,
+  openEnded = false,
 }) {
   const [pendingAction, setPendingAction] = useState(null);
   const [working, setWorking] = useState(false);
@@ -358,6 +361,12 @@ export function DonationHistoryCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
         <h2 className="text-base font-semibold text-[#111827]">Donation History</h2>
       </div>
+      {openEnded ? (
+        <p className="mb-4 rounded-xl bg-[#FFF8EC] px-4 py-3 text-[12px] text-[#B45309]">
+          This recurring donation runs forever until you cancel it, so payments keep being taken every period.
+          Only completed payments and the next scheduled one are shown.
+        </p>
+      ) : null}
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-120">
           <thead>
@@ -390,6 +399,7 @@ export function DonationHistoryCard({
                   onRequestSkip={(r) => setPendingAction({ type: "skip", row: r })}
                   onRequestRetry={(r) => setPendingAction({ type: "retry", row: r })}
                   canModifySchedule={canModifySchedule}
+                  openEnded={openEnded}
                 />
               ))
             ) : (
