@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertIcon } from "@/components/common/SvgIcon";
-import { formatCurrency } from "@/utils/helpers";
 import { getAdminTransactions, getAdminCampaigns, getAdminForms } from "@/services/admin";
 import DonationsHeader from "./components/DonationsHeader";
 import DonationsSummaryCards from "./components/DonationsSummaryCards";
@@ -101,6 +100,19 @@ function normalizeSummary(res) {
     totalAmount: Number(s?.totalAmount || 0),
     tipsCollected: Number(s?.tipsCollected || 0),
   };
+}
+
+/* Per-currency money rows from the API; the frontend must not add USD and CAD together. */
+function normalizeSummaryByCurrency(res) {
+  const rows = res?.meta?.summaryByCurrency || res?.data?.meta?.summaryByCurrency || [];
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r) => ({
+    currency: String(r?.currency || "USD"),
+    totalAmount: Number(r?.totalAmount || 0),
+    tipsCollected: Number(r?.tipsCollected || 0),
+    totalFees: Number(r?.totalFees || 0),
+    netCollected: Number(r?.netCollected || 0),
+  }));
 }
 
 function normalizeDonation(raw) {
@@ -215,6 +227,7 @@ const AdminDonationsPage = () => {
     tipsCollected: 0,
     currency: "USD",
   });
+  const [summaryByCurrency, setSummaryByCurrency] = useState([]);
 
   function refresh() {
     setRefreshKey((v) => v + 1);
@@ -297,9 +310,10 @@ const AdminDonationsPage = () => {
         setPagination(p);
 
         const s = normalizeSummary(res);
-        const currency = normalized[0]?.currency || summary.currency || "USD";
+        const byCurrency = normalizeSummaryByCurrency(res);
+        setSummaryByCurrency(byCurrency);
         if (s) {
-          setSummary({ ...s, currency });
+          setSummary({ ...s, currency: byCurrency[0]?.currency || "USD" });
         } else {
           const completed = normalized.filter((d) =>
             ["completed", "succeeded"].includes(String(d?.statusLabel || d?.status || "").toLowerCase())
@@ -307,7 +321,7 @@ const AdminDonationsPage = () => {
           const totalAmount = normalized.reduce((acc, d) => acc + Number(d?.amount || 0), 0);
           const tipsCollected = normalized.reduce((acc, d) => acc + Number(d?.tipAmount || 0), 0);
           const totalTransactions = Number(p?.total ?? normalized.length ?? 0);
-          setSummary({ totalTransactions, completedTransactions: completed, totalAmount, tipsCollected, currency });
+          setSummary({ totalTransactions, completedTransactions: completed, totalAmount, tipsCollected, currency: "USD" });
         }
       } catch (e) {
         if (!alive) return;
@@ -361,7 +375,7 @@ const AdminDonationsPage = () => {
         </div>
       ) : null}
 
-      <DonationsSummaryCards summary={summary} loading={summaryLoading} currency={currency} />
+      <DonationsSummaryCards summary={summary} summaryByCurrency={summaryByCurrency} loading={summaryLoading} />
 
       <div className="hc-animate-fade-up hc-hover-lift rounded-2xl border border-solid border-[#E5E7EB] bg-white p-4">
         <DonationsFilters
@@ -415,7 +429,6 @@ const AdminDonationsPage = () => {
         onPrevPage={() => setFilters((prev) => ({ ...prev, page: String(Math.max(1, currentPage - 1)) }))}
         onNextPage={() => setFilters((prev) => ({ ...prev, page: String(Math.min(totalPages, currentPage + 1)) }))}
         showingLabel={(shown, total) => `Showing ${shown} of ${total} transactions`}
-        formatAmount={(v) => formatCurrency(Number(v || 0), currency)}
       />
     </main>
   );

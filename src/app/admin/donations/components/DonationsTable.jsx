@@ -5,6 +5,7 @@ import DonationStatusPill from "./DonationStatusPill";
 import DonationsPagination from "./DonationsPagination";
 import { AddOnList } from "@/components/common/AddOnList";
 import { SourceBadge } from "@/components/common/SourceBadge";
+import { formatCurrency } from "@/utils/helpers";
 import { useRouter } from "next/navigation";
 
 function formatDate(value) {
@@ -62,7 +63,6 @@ const DonationsTable = ({
   onPrevPage,
   onNextPage,
   showingLabel,
-  formatAmount,
 }) => {
   const router = useRouter();
 
@@ -76,7 +76,6 @@ const DonationsTable = ({
 
   const rows = Array.isArray(items) ? items : [];
   const total = Number(pagination?.total || rows.length || 0);
-  const amountFmt = typeof formatAmount === "function" ? formatAmount : (v) => String(v ?? "");
 
   return (
     <section className="hc-animate-fade-up hc-hover-lift overflow-hidden rounded-2xl border border-solid border-[#E5E7EB] bg-white">
@@ -126,6 +125,9 @@ const DonationsTable = ({
                 const netAmount = Number(d?.netAmount || 0);
                 const status = String(d?.statusLabel || d?.status || "—");
                 const createdAt = d?.createdAt;
+                // Each payment is formatted in its OWN currency; one CAD row must not relabel USD ones.
+                const rowCurrency = String(d?.currency || currency || "USD");
+                const money = (v) => formatCurrency(Number(v || 0), rowCurrency);
 
                 return (
                   <tr
@@ -195,13 +197,13 @@ const DonationsTable = ({
                         title="View payment details"
                         className="cursor-pointer rounded-lg px-2 py-1 font-semibold text-[#111827] underline decoration-dotted decoration-[#9CA3AF] underline-offset-4 transition hover:bg-[#F3F4F6]"
                       >
-                        {amountFmt(amount, currency)}
+                        {money(amount)}
                       </button>
                     </td>
-                    <td className="py-4 pr-4 text-right text-[#6B7280]">{tip > 0 ? amountFmt(tip, currency) : "—"}</td>
-                    <td className="py-4 pr-4 text-right text-[#6B7280]">{fees > 0 ? `-${amountFmt(fees, currency)}` : "—"}</td>
+                    <td className="py-4 pr-4 text-right text-[#6B7280]">{tip > 0 ? money(tip) : "—"}</td>
+                    <td className="py-4 pr-4 text-right text-[#6B7280]">{fees > 0 ? `-${money(fees)}` : "—"}</td>
                     <td className="py-4 pr-4 text-right text-[#6B7280]">
-                      {fees > 0 ? amountFmt(netAmount > 0 ? netAmount : amount - fees, currency) : "—"}
+                      {fees > 0 ? money(netAmount > 0 ? netAmount : amount - fees) : "—"}
                     </td>
                     <td className="py-4 pr-4 text-[#6B7280]">{formatDate(createdAt)}</td>
                     <td className="py-4 pr-4">

@@ -95,6 +95,7 @@ const AdminCampaignsPage = () => {
 
   const currency = useMemo(() => items?.find((i) => i?.currency)?.currency || "USD", [items]);
   const summary = meta?.summary || {};
+  const summaryByCurrency = Array.isArray(meta?.summaryByCurrency) ? meta.summaryByCurrency : [];
   const pagination = meta?.pagination || null;
 
   function setPage(next) {
@@ -112,7 +113,7 @@ const AdminCampaignsPage = () => {
         </div>
       )}
 
-      <CampaignsSummaryCards summary={summary} currency={currency} loading={loading} />
+      <CampaignsSummaryCards summary={summary} summaryByCurrency={summaryByCurrency} loading={loading} />
 
       <div className="hc-animate-fade-up rounded-2xl border border-solid border-[#E5E7EB] bg-white p-4">
         <CampaignsFilters

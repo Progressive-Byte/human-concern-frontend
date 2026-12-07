@@ -1,7 +1,7 @@
 "use client";
 
 import KpiCard from "@/app/admin/components/KpiCard";
-import { formatCurrency } from "@/utils/helpers";
+import { formatCurrencyTotals } from "@/utils/helpers";
 
 function ListIcon() {
   return (
@@ -75,7 +75,7 @@ function SkeletonCard() {
   );
 }
 
-const DonationsSummaryCards = ({ summary = {}, loading = false, currency = "USD" }) => {
+const DonationsSummaryCards = ({ summary = {}, summaryByCurrency = [], loading = false }) => {
   const s = summary || {};
 
   return (
@@ -93,10 +93,10 @@ const DonationsSummaryCards = ({ summary = {}, loading = false, currency = "USD"
         <>
           <KpiCard label="Total Transactions" value={Number(s.totalTransactions || 0)} icon={<ListIcon />} iconPosition="left" />
           <KpiCard label="Completed" value={Number(s.completedTransactions || 0)} icon={<CheckIcon />} iconPosition="left" />
-          <KpiCard label="Total Amount" value={formatCurrency(Number(s.totalAmount || 0), currency)} icon={<DollarIcon />} iconPosition="left" />
-          <KpiCard label="Tips Collected" value={formatCurrency(Number(s.tipsCollected || 0), currency)} icon={<TipIcon />} iconPosition="left" />
-          <KpiCard label="Processing Fees" value={formatCurrency(Number(s.totalFees || 0), currency)} icon={<FeeIcon />} iconPosition="left" />
-          <KpiCard label="Net Received" value={formatCurrency(Number(s.netCollected || 0), currency)} icon={<DollarIcon />} iconPosition="left" />
+          <KpiCard label="Total Amount" value={formatCurrencyTotals(summaryByCurrency, "totalAmount")} icon={<DollarIcon />} iconPosition="left" />
+          <KpiCard label="Tips Collected" value={formatCurrencyTotals(summaryByCurrency, "tipsCollected")} icon={<TipIcon />} iconPosition="left" />
+          <KpiCard label="Processing Fees" value={formatCurrencyTotals(summaryByCurrency, "totalFees")} icon={<FeeIcon />} iconPosition="left" />
+          <KpiCard label="Net Received" value={formatCurrencyTotals(summaryByCurrency, "netCollected")} icon={<DollarIcon />} iconPosition="left" />
         </>
       )}
     </section>

@@ -363,39 +363,42 @@ const DataExportPageClient = () => {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Tables + columns */}
         <section className="rounded-2xl border border-solid border-[#E5E7EB] bg-white p-5">
-          <div className="text-[16px] font-semibold text-[#111827]">1. Tables &amp; columns</div>
-          <div className="mt-1 text-[12px] text-[#6B7280]">
-            Only business data is available. Sensitive fields are never listed. For Campaigns and
-            Campaign Forms you can pick exact rows.
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[16px] font-semibold text-[#111827]">1. Tables &amp; columns</div>
+              <div className="mt-1 text-[12px] text-[#6B7280]">
+                Only business data is available. Sensitive fields are never listed. For Campaigns and
+                Campaign Forms you can pick exact rows.
+              </div>
+            </div>
+
+            {!loading && entities.length > 0 ? (
+              <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#F9FAFB] px-3 py-2 text-[13px] font-semibold text-[#111827]">
+                <input
+                  type="checkbox"
+                  checked={allTablesSelected}
+                  ref={(el) => {
+                    /* Half picked reads as "some", not "none". */
+                    if (el) el.indeterminate = !allTablesSelected && selectedTables.length > 0;
+                  }}
+                  onChange={toggleAllTables}
+                  className="h-4 w-4 cursor-pointer"
+                  style={{ accentColor: "#EA3335" }}
+                />
+                <span>
+                  Select all tables and columns
+                  <span className="ml-1.5 font-normal text-[#6B7280]">
+                    ({selectedTables.length} of {entities.length})
+                  </span>
+                </span>
+              </label>
+            ) : null}
           </div>
 
           {loading ? (
             <div className="mt-6 text-sm text-[#6B7280]">Loading…</div>
           ) : (
             <>
-              {entities.length > 0 ? (
-              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#F9FAFB] px-3 py-2.5">
-                <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-[#111827]">
-                  <input
-                    type="checkbox"
-                    checked={allTablesSelected}
-                    ref={(el) => {
-                      /* Half picked reads as "some", not "none". */
-                      if (el) el.indeterminate = !allTablesSelected && selectedTables.length > 0;
-                    }}
-                    onChange={toggleAllTables}
-                    className="h-4 w-4 cursor-pointer"
-                    style={{ accentColor: "#EA3335" }}
-                  />
-                  Select all tables and columns
-                </label>
-
-                <span className="ml-auto text-[12px] text-[#6B7280]">
-                  {selectedTables.length} of {entities.length} selected
-                </span>
-              </div>
-              ) : null}
-
               <div className="mt-3 space-y-2">
               {entities.map((entity) => {
                 const cols = selection[entity.key];

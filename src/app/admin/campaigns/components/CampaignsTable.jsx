@@ -77,6 +77,8 @@ const CampaignsTable = ({
                 const percent = item?.progressPercent;
                 const showPercent = percent === null || percent === undefined ? null : Number(percent);
                 const publishedAt = item?.publishedAt;
+                // Each campaign is formatted in its own currency; one CAD campaign must not relabel USD ones.
+                const rowCurrency = String(item?.currency || currency || "USD");
 
                 return (
                   <tr
@@ -105,17 +107,17 @@ const CampaignsTable = ({
                       {item?.goalAmount === null || item?.goalAmount === undefined || Number(item.goalAmount) <= 0 ? (
                         <span className="text-[#6B7280]">No target set</span>
                       ) : (
-                        formatCurrency(item.goalAmount, currency)
+                        formatCurrency(item.goalAmount, rowCurrency)
                       )}
                     </td>
                     <td className="py-4 pr-4 align-top">
                       {item?.formGoal === null || item?.formGoal === undefined || Number(item.formGoal) <= 0 ? (
                         <span className="text-[#6B7280]">No target set</span>
                       ) : (
-                        formatCurrency(item.formGoal, currency)
+                        formatCurrency(item.formGoal, rowCurrency)
                       )}
                     </td>
-                    <td className="py-4 pr-4 align-top">{formatCurrency(item?.raisedAmount || 0, currency)}</td>
+                    <td className="py-4 pr-4 align-top">{formatCurrency(item?.raisedAmount || 0, rowCurrency)}</td>
                     <td className="py-4 pr-4 align-top">
                       {showPercent === null || Number.isNaN(showPercent) ? (
                         <span className="text-[#6B7280]">—</span>

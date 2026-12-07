@@ -5,6 +5,7 @@ import ScheduleRowActions from "./ScheduleRowActions";
 import ScheduleStatusPill from "./ScheduleStatusPill";
 import SchedulesPagination from "./SchedulesPagination";
 import { SourceBadge } from "@/components/common/SourceBadge";
+import { formatCurrency } from "@/utils/helpers";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -32,13 +33,12 @@ function Skeleton() {
   );
 }
 
-const SchedulesTable = ({ items = [], loading = false, pagination = null, currency = "USD", formatAmount, onPrevPage, onNextPage }) => {
+const SchedulesTable = ({ items = [], loading = false, pagination = null, currency = "USD", onPrevPage, onNextPage }) => {
   const router = useRouter();
   if (loading && (!Array.isArray(items) || items.length === 0)) return <Skeleton />;
 
   const rows = Array.isArray(items) ? items : [];
   const total = Number(pagination?.total || rows.length || 0);
-  const amt = typeof formatAmount === "function" ? formatAmount : (v) => String(v ?? "");
 
   return (
     <section className="hc-animate-fade-up hc-hover-lift overflow-hidden rounded-2xl border border-solid border-[#E5E7EB] bg-white">
@@ -83,6 +83,8 @@ const SchedulesTable = ({ items = [], loading = false, pagination = null, curren
                 const nextDonationAmount = Number(d?.nextDonationAmount || 0);
                 const nextDate = d?.nextDueDate || null;
                 const status = String(d?.scheduleStatus || "—");
+                // Each schedule is formatted in its own currency; one CAD row must not relabel USD ones.
+                const rowCurrency = String(d?.currency || currency || "USD");
 
                 return (
                   <tr
@@ -108,8 +110,8 @@ const SchedulesTable = ({ items = [], loading = false, pagination = null, curren
                       </span>
                     </td>
                     <td className="py-4 pr-4">{freq}</td>
-                    <td className="py-4 pr-4 text-right font-semibold">{amt(totalAmount, currency)}</td>
-                    <td className="py-4 pr-4 text-right font-semibold">{amt(nextDonationAmount, currency)}</td>
+                    <td className="py-4 pr-4 text-right font-semibold">{formatCurrency(totalAmount, rowCurrency)}</td>
+                    <td className="py-4 pr-4 text-right font-semibold">{formatCurrency(nextDonationAmount, rowCurrency)}</td>
                     <td className="py-4 pr-4 text-[#6B7280]">{formatDate(nextDate)}</td>
                     <td className="py-4 pr-4">
                       <ScheduleStatusPill status={status} />

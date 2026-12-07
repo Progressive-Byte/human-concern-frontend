@@ -94,9 +94,14 @@ const DonationWidget = ({ campaign }) => {
   const [selectedBaseAmount, setSelectedBaseAmount] = useState(null);
   const [customAmount,       setCustomAmount]       = useState("");
   const [showCustom,         setShowCustom]         = useState(false);
-  const [currency,           setCurrency]           = useState(
-    currenciesWithRates[0]?.currency ?? campaign.currency ?? "USD"
-  );
+  // Default to the campaign's own primary currency, not simply the first rate row: the rate list
+  // is ordered by the exchange-rates table, so its first entry can be any currency (e.g. CAD).
+  const primaryCurrency = String(campaign.currency || "");
+  const availableCodes = currenciesWithRates.map((c) => c.currency);
+  const initialCurrency = availableCodes.includes(primaryCurrency)
+    ? primaryCurrency
+    : (availableCodes[0] || primaryCurrency || "USD");
+  const [currency,           setCurrency]           = useState(initialCurrency);
   const [copied, setCopied] = useState(false);
 
   const rate = rateMap[currency] ?? 1;

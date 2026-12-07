@@ -1,6 +1,7 @@
 "use client";
 
 import KpiCard from "@/app/admin/components/KpiCard";
+import { formatCurrencyTotals } from "@/utils/helpers";
 
 function RepeatIcon() {
   return (
@@ -106,9 +107,8 @@ function SkeletonCard() {
   );
 }
 
-const SchedulesSummaryCards = ({ summary = {}, loading = false, currency = "USD", formatAmount }) => {
+const SchedulesSummaryCards = ({ summary = {}, summaryByCurrency = [], loading = false }) => {
   const s = summary || {};
-  const fmt = typeof formatAmount === "function" ? formatAmount : (v) => String(v ?? "");
 
   return (
     <section className="hc-kpi-grid">
@@ -123,7 +123,7 @@ const SchedulesSummaryCards = ({ summary = {}, loading = false, currency = "USD"
         <>
           <KpiCard label="Total Schedules" value={Number(s.totalSchedules || 0)} icon={<RepeatIcon />} iconPosition="left" />
           <KpiCard label="Active" value={Number(s.activeSchedules || 0)} icon={<CheckIcon />} iconPosition="left" />
-          <KpiCard label="Est. Monthly Value" value={fmt(Number(s.estMonthlyValue || 0), currency)} icon={<DollarIcon />} iconPosition="left" />
+          <KpiCard label="Est. Monthly Value" value={formatCurrencyTotals(summaryByCurrency, "estMonthlyValue")} icon={<DollarIcon />} iconPosition="left" />
           <KpiCard label="Unique Donors" value={Number(s.uniqueDonors || 0)} icon={<UsersIcon />} iconPosition="left" />
         </>
       )}

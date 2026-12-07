@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/utils/helpers";
+import { formatCurrencyTotals } from "@/utils/helpers";
 
 function SummaryCard({ label, value, icon }) {
   return (
@@ -22,7 +22,7 @@ function Skeleton() {
   return <div className="h-[82px] animate-pulse rounded-2xl border border-solid border-[#E5E7EB] bg-white" />;
 }
 
-const CampaignsSummaryCards = ({ summary, currency = "USD", loading }) => {
+const CampaignsSummaryCards = ({ summary, summaryByCurrency = [], loading }) => {
   if (loading) {
     return (
       <section className="hc-kpi-grid">
@@ -35,7 +35,7 @@ const CampaignsSummaryCards = ({ summary, currency = "USD", loading }) => {
   }
 
   const totalCampaigns = Number(summary?.totalCampaigns || 0).toLocaleString();
-  const totalRaised = formatCurrency(summary?.totalRaised || 0, currency);
+  const totalRaised = formatCurrencyTotals(summaryByCurrency, "totalRaised");
   const totalDonors = Number(summary?.totalDonors || 0).toLocaleString();
   const activeNow = Number(summary?.activeNow || 0).toLocaleString();
 

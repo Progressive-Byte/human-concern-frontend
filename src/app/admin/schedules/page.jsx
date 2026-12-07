@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertIcon } from "@/components/common/SvgIcon";
-import { formatCurrency } from "@/utils/helpers";
 import { getAdminSchedules } from "@/services/admin";
 import SchedulesHeader from "./components/SchedulesHeader";
 import SchedulesSummaryCards from "./components/SchedulesSummaryCards";
@@ -65,6 +64,16 @@ function normalizeSummary(res) {
   };
 }
 
+/* Per-currency money rows from the API; the frontend must not add USD and CAD together. */
+function normalizeSummaryByCurrency(res) {
+  const rows = res?.meta?.summaryByCurrency || res?.data?.meta?.summaryByCurrency || [];
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r) => ({
+    currency: String(r?.currency || "USD"),
+    estMonthlyValue: Number(r?.estMonthlyValue || 0),
+  }));
+}
+
 function normalizeScheduleRow(raw) {
   const donationId = String(raw?.donationId || raw?.scheduleId || "");
   const formName = String(raw?.formName || "—");
@@ -115,6 +124,7 @@ const AdminSchedulesPage = () => {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [summary, setSummary] = useState({ totalSchedules: 0, activeSchedules: 0, estMonthlyValue: 0, uniqueDonors: 0 });
+  const [summaryByCurrency, setSummaryByCurrency] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
   function refresh() {
@@ -145,6 +155,7 @@ const AdminSchedulesPage = () => {
         setPagination(normalizePagination(res));
 
         const s = normalizeSummary(res);
+        setSummaryByCurrency(normalizeSummaryByCurrency(res));
         if (s) setSummary(s);
         else {
           const activeSchedules = normalized.filter((x) => String(x?.scheduleStatus || "").toLowerCase() === "active").length;
@@ -159,6 +170,7 @@ const AdminSchedulesPage = () => {
         setItems([]);
         setPagination(null);
         setSummary({ totalSchedules: 0, activeSchedules: 0, estMonthlyValue: 0, uniqueDonors: 0 });
+        setSummaryByCurrency([]);
       } finally {
         if (!alive) return;
         setLoading(false);
@@ -187,7 +199,7 @@ const AdminSchedulesPage = () => {
         </div>
       ) : null}
 
-      <SchedulesSummaryCards summary={summary} loading={loading} currency={currency} formatAmount={(v) => formatCurrency(Number(v || 0), currency)} />
+      <SchedulesSummaryCards summary={summary} summaryByCurrency={summaryByCurrency} loading={loading} />
 
       <div className="hc-animate-fade-up hc-hover-lift rounded-2xl border border-solid border-[#E5E7EB] bg-white p-4">
         <SchedulesFilters
@@ -203,7 +215,6 @@ const AdminSchedulesPage = () => {
         loading={loading}
         pagination={pagination}
         currency={currency}
-        formatAmount={(v) => formatCurrency(Number(v || 0), currency)}
         onPrevPage={() => setFilters((prev) => ({ ...prev, page: String(Math.max(1, currentPage - 1)) }))}
         onNextPage={() => setFilters((prev) => ({ ...prev, page: String(Math.min(totalPages, currentPage + 1)) }))}
       />
