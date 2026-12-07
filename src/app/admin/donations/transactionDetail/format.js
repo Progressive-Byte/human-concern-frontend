@@ -44,6 +44,21 @@ export function formatDateTime(value) {
   });
 }
 
+/** Clear label + short hint for the payment provider's own transaction ID (the "pi_..." style value). */
+export function providerReferenceLabel(provider) {
+  const p = String(provider || "").toLowerCase();
+  if (p === "stripe") {
+    return { label: "Stripe payment ID", hint: "Stripe's unique ID for this payment. Find it in your Stripe dashboard." };
+  }
+  if (p === "paypal") {
+    return { label: "PayPal order ID", hint: "PayPal's unique order ID. Find it in your PayPal dashboard." };
+  }
+  if (p === "bank_transfer") {
+    return { label: "Bank transfer reference", hint: "Reference used to match this payment in the bank." };
+  }
+  return { label: "Payment provider ID", hint: "Unique ID assigned by the payment provider." };
+}
+
 const UTM_KEYS = ["source", "medium", "campaign", "term", "content"];
 
 /** True when any attribution value is present — the card is hidden entirely otherwise. */

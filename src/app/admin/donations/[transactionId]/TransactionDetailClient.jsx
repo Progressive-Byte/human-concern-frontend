@@ -13,6 +13,7 @@ import {
   formatDateTime,
   hasAttribution,
   linkParamRows,
+  providerReferenceLabel,
   utmRows,
 } from "../transactionDetail/format";
 
@@ -28,11 +29,14 @@ function Card({ title, action, children }) {
   );
 }
 
-function Row({ label, value }) {
+function Row({ label, value, hint }) {
   return (
     <div className="flex items-start justify-between gap-6 py-1.5 text-[13px]">
       <span className="shrink-0 text-[#6B7280]">{label}</span>
-      <span className="min-w-0 break-words text-right text-[#111827]">{value ?? "—"}</span>
+      <span className="min-w-0 text-right">
+        <span className="block break-words text-[#111827]">{value ?? "—"}</span>
+        {hint ? <span className="mt-0.5 block text-[11px] text-[#9CA3AF]">{hint}</span> : null}
+      </span>
     </div>
   );
 }
@@ -100,6 +104,7 @@ const TransactionDetailClient = () => {
   const lastTouch = utmRows(donation?.utm);
   const firstTouch = utmRows(donation?.firstTouch);
   const linkParams = linkParamRows(donation?.linkParams);
+  const providerRef = providerReferenceLabel(transaction.provider);
 
   const installmentLabel =
     transaction.installmentIndex != null
@@ -116,8 +121,11 @@ const TransactionDetailClient = () => {
             ← Transactions
           </Link>
           <h1 className="mt-1.5 break-all text-[22px] font-semibold leading-tight text-[#111827]">
-            {transaction.providerTransactionId || transaction.id}
+            Donation from {donor?.name || "donor"}
           </h1>
+          <p className="mt-1 break-all text-[12px] text-[#6B7280]">
+            {providerRef.label}: <span className="font-mono text-[#111827]">{transaction.providerTransactionId || transaction.id}</span>
+          </p>
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
             <DonationStatusPill status={transaction.status} />
             <SourceBadge source={donation?.source} />
@@ -151,7 +159,11 @@ const TransactionDetailClient = () => {
         <div className="space-y-5 lg:col-span-2">
           <Card title="Payment">
             <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-              <Row label="Reference" value={transaction.providerTransactionId || "—"} />
+              <Row
+                label={providerRef.label}
+                value={<span className="font-mono text-[12px]">{transaction.providerTransactionId || "—"}</span>}
+                hint={providerRef.hint}
+              />
               <Row label="Provider" value={<span className="capitalize">{transaction.provider || "—"}</span>} />
               <Row label="Type" value={(transaction.transactionType || "—").replace("_", " ")} />
               <Row label="Status" value={<span className="capitalize">{transaction.status || "—"}</span>} />

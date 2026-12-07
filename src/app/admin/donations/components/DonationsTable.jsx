@@ -90,7 +90,7 @@ const DonationsTable = ({
         <table className="w-full min-w-[1200px] border-collapse text-[13px] text-[#111827]">
           <thead>
             <tr className="text-left text-[12px] font-medium text-[#6B7280]">
-              <th className="px-5 py-3">Reference</th>
+              <th className="px-5 py-3">Payment ID</th>
               <th className="py-3 pr-4">Donor</th>
               <th className="py-3 pr-4">Campaign</th>
               <th className="py-3 pr-4">Source</th>
