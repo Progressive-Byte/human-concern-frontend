@@ -50,12 +50,16 @@ function CheckIcon() {
 
 function StepRow({ index, label, active, completed, clickable, onSelect }) {
   const Tag = clickable ? "button" : "div";
+  // A step opens only after it is done, and the way through is Next, so say that rather than
+  // leaving a grey row that silently ignores clicks.
+  const lockedHint = !active && !completed ? "Finish the earlier steps, then press Next" : undefined;
 
   return (
     <Tag
       type={clickable ? "button" : undefined}
       onClick={clickable ? onSelect : undefined}
       aria-current={active ? "step" : undefined}
+      title={lockedHint}
       className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
         active ? "bg-red-600/10" : clickable ? "hover:bg-[#F9FAFB]" : ""
       } ${clickable ? "cursor-pointer" : ""}`}
@@ -134,8 +138,20 @@ const FormWizardShell = ({
                 ? "Published forms are read-only here. Move the form to Draft to edit."
                 : statusKey === "archived"
                 ? "Archived forms are read-only here."
-                : "Changes are saved automatically. Wizard configuration is saved on the Form."}
+                : (
+                  <>
+                    Your work saves as you type — you can leave and come back later. Fill in the
+                    fields marked <span className="font-semibold text-red-600">*</span> before you
+                    click <span className="font-medium text-[#374151]">Next</span>, and finish every
+                    step before you <span className="font-medium text-[#374151]">publish</span>.
+                  </>
+                )}
             </p>
+            {statusKey !== "published" && statusKey !== "archived" ? (
+              <p className="mt-1 text-[12px] text-[#9CA3AF]">
+                These settings belong to this form, not to the campaign.
+              </p>
+            ) : null}
           </div>
 
           <SaveStatusChip state={guard?.saveState} />

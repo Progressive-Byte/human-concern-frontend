@@ -12,7 +12,7 @@ const FORM_KINDS = [
   {
     value: "complex",
     label: "Advanced Form",
-    description: "The full wizard: goals and dates, causes, objectives, add-ons, media and more.",
+    description: "Everything: goals and dates, causes, objectives, add-ons, media and more.",
   },
 ];
 
